@@ -1,0 +1,37 @@
+# Managed by gaky.ludus_vpn - deliberately insecure username/password OpenVPN
+port {{ vpn_port }}
+proto {{ vpn_proto }}
+dev tun
+topology subnet
+
+ca {{ vpn_easyrsa_dir }}/pki/ca.crt
+cert {{ vpn_easyrsa_dir }}/pki/issued/server.crt
+key {{ vpn_easyrsa_dir }}/pki/private/server.key
+dh {{ vpn_easyrsa_dir }}/pki/dh.pem
+tls-auth /etc/openvpn/ta.key 0
+
+server {{ vpn_subnet }} {{ vpn_netmask }}
+keepalive 10 120
+
+# Push the internal network to connected clients
+{% for r in vpn_push_routes %}
+push "route {{ r }}"
+{% endfor %}
+push "dhcp-option DNS {{ vpn_push_dns }}"
+push "dhcp-option DOMAIN {{ vpn_domain }}"
+
+# ---- INSECURE: username/password only, NO per-user client certificate ----
+verify-client-cert none
+username-as-common-name
+auth-user-pass-verify /etc/openvpn/auth-user-pass-verify.sh via-file
+script-security 2
+duplicate-cn
+
+data-ciphers AES-256-GCM:AES-128-GCM
+data-ciphers-fallback AES-256-GCM
+
+persist-key
+persist-tun
+user nobody
+group nogroup
+verb 3

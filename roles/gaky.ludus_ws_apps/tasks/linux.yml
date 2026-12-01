@@ -1,0 +1,251 @@
+---
+- name: Install the free desktop apps (apt, all users)
+  ansible.builtin.apt:
+    name: "{{ ws_apps_linux_apt }}"
+    state: present
+    update_cache: true
+
+- name: Install developer tooling (apt) on the Linux dev boxes
+  ansible.builtin.apt:
+    name: "{{ ws_apps_linux_dev_apt }}"
+    state: present
+  when: ws_apps_linux_dev_apt | length > 0
+
+# Firefox must be the real .deb from Mozilla's APT repo, NOT the Ubuntu snap: snap-confined
+# Firefox CANNOT be driven by geckodriver/Selenium, so the GHOSTS BrowserFirefox handler never
+# opens a browser (dev boxes showed zero browsing). Install the .deb + a standalone geckodriver
+# on PATH, and remove the snap. See the Linux browsing investigation.
+- name: Browser — add the Mozilla APT repo (real .deb Firefox, drivable by geckodriver)
+  when: ws_apps_linux_firefox_deb | default(true) | bool
+  block:
+    - name: Ensure apt keyrings dir exists
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+    - name: Mozilla repo signing key
+      ansible.builtin.get_url:
+        url: https://packages.mozilla.org/apt/repo-signing-key.gpg
+        dest: /etc/apt/keyrings/packages.mozilla.org.asc
+        mode: "0644"
+    - name: Mozilla repo list
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/mozilla.list
+        content: "deb [signed-by=/etc/apt/keyrings/packages.mozilla.org.asc] https://packages.mozilla.org/apt mozilla main\n"
+        mode: "0644"
+    - name: Pin the Mozilla repo above the snap transitional package
+      ansible.builtin.copy:
+        dest: /etc/apt/preferences.d/mozilla
+        content: "Package: *\nPin: origin packages.mozilla.org\nPin-Priority: 1000\n"
+        mode: "0644"
+    - name: Remove the snap Firefox (can't be driven by geckodriver)
+      ansible.builtin.command: snap remove firefox
+      failed_when: false
+      changed_when: true
+    - name: Install the .deb Firefox
+      ansible.builtin.apt:
+        name: firefox
+        state: present
+        update_cache: true
+        allow_downgrade: true
+    - name: Install geckodriver onto PATH (/usr/bin) for the BrowserFirefox handler
+      ansible.builtin.unarchive:
+        src: "{{ ws_apps_geckodriver_url }}"
+        dest: /usr/bin
+        remote_src: true
+        mode: "0755"
+        creates: /usr/bin/geckodriver
+
+- name: Install Firefox via snap (legacy; only if the .deb path is disabled)
+  ansible.builtin.command: snap install firefox
+  register: ws_snap_ff
+  changed_when: "'installed' in ws_snap_ff.stdout"
+  failed_when: false
+  when:
+    - not (ws_apps_linux_firefox_deb | default(true) | bool)
+    - ws_apps_linux_firefox_snap | bool
+
+- name: Install VS Code via snap (best-effort; Ubuntu desktop has snapd)
+  ansible.builtin.command: snap install code --classic
+  register: ws_snap_code
+  changed_when: "'installed' in ws_snap_code.stdout"
+  failed_when: false
+  when: ws_apps_linux_vscode | bool
+
+- name: Install Thunderbird (the mail client on the Linux dev boxes)
+  ansible.builtin.apt:
+    name: thunderbird
+    state: present
+  failed_when: false
+  when: ws_apps_linux_thunderbird | default(true) | bool
+
+# -------- Developer code-push helper + git credential store (Linux dev boxes) ----------------
+# Plain-git code pushes (no base64/`bash -c` wrapper, no inline-password URL): ship devsync.sh
+# and give the dev AD user a git credential store. See the dataset-realism audit.
+- name: Deploy the devsync helper (Linux dev box)
+  ansible.builtin.copy:
+    src: devsync.sh
+    dest: /opt/gaky/devsync.sh
+    mode: "0755"
+  when: ws_apps_devsync_enabled | default(false) | bool
+
+# -------- Never lock the GNOME desktop (dev boxes autologin + GHOSTS needs a live session) ----
+# Mirrors the Windows no-lock fix: the console must never sit at a GNOME lock screen. System-wide
+# dconf defaults + locks so it holds for the autologin persona and survives relogin. Harmless on
+# headless boxes (no GNOME -> dconf update is a no-op).
+- name: No-lock — ensure dconf db + locks dirs exist
+  ansible.builtin.file:
+    path: /etc/dconf/db/local.d/locks
+    state: directory
+    mode: "0755"
+  failed_when: false
+  when: ws_apps_disable_gnome_lock | default(true) | bool
+
+- name: No-lock — dconf profile (user over system/local)
+  ansible.builtin.copy:
+    dest: /etc/dconf/profile/user
+    content: "user-db:user\nsystem-db:local\n"
+    mode: "0644"
+  failed_when: false
+  when: ws_apps_disable_gnome_lock | default(true) | bool
+
+- name: No-lock — dconf no-lock defaults
+  ansible.builtin.copy:
+    dest: /etc/dconf/db/local.d/00-gaky-nolock
+    mode: "0644"
+    content: |
+      [org/gnome/desktop/screensaver]
+      lock-enabled=false
+      idle-activation-enabled=false
+
+      [org/gnome/desktop/session]
+      idle-delay=uint32 0
+
+      [org/gnome/settings-daemon/plugins/power]
+      sleep-inactive-ac-type='nothing'
+      sleep-inactive-battery-type='nothing'
+  failed_when: false
+  when: ws_apps_disable_gnome_lock | default(true) | bool
+
+- name: No-lock — lock the keys so the user can't re-enable
+  ansible.builtin.copy:
+    dest: /etc/dconf/db/local.d/locks/00-gaky-nolock
+    mode: "0644"
+    content: |
+      /org/gnome/desktop/screensaver/lock-enabled
+      /org/gnome/desktop/screensaver/idle-activation-enabled
+      /org/gnome/desktop/session/idle-delay
+      /org/gnome/settings-daemon/plugins/power/sleep-inactive-ac-type
+  failed_when: false
+  when: ws_apps_disable_gnome_lock | default(true) | bool
+
+- name: No-lock — apply dconf
+  ansible.builtin.command: dconf update
+  failed_when: false
+  changed_when: true
+  when: ws_apps_disable_gnome_lock | default(true) | bool
+
+# -------- Headless mail sender for the GHOSTS Linux email path -------------------------------
+- name: Mail — deploy the headless SMTP sender
+  ansible.builtin.copy:
+    src: gaky-linux-sendmail.py
+    dest: /opt/gaky/gaky-linux-sendmail.py
+    mode: "0755"
+  when: ws_apps_mail_enabled | default(false) | bool
+
+- name: Mail — write the persona's send credentials
+  ansible.builtin.copy:
+    dest: /opt/gaky/mail.conf
+    mode: "0644"
+    content: |
+      EMAIL={{ ws_apps_mail_user }}@{{ ws_apps_mail_domain }}
+      PASSWORD={{ ws_apps_mail_password }}
+      HOST={{ ws_apps_mail_host }}
+      PORT={{ ws_apps_mail_port }}
+  when:
+    - ws_apps_mail_enabled | default(false) | bool
+    - (ws_apps_mail_user | default('')) | length > 0
+
+# Best-effort Thunderbird account config (so the client is set up for realism; the actual send
+# goes through the headless sender above, and reading is via webmail/Firefox).
+- name: Mail — configure a Thunderbird account for the persona (best-effort)
+  ansible.builtin.shell: |
+    set -e
+    HOME_DIR=$(getent passwd {{ ws_apps_mail_user }} | cut -d: -f6)
+    EMAIL="{{ ws_apps_mail_user }}@{{ ws_apps_mail_domain }}"
+    PROF="$HOME_DIR/.thunderbird/gaky.default"
+    mkdir -p "$PROF"
+    cat > "$HOME_DIR/.thunderbird/profiles.ini" <<INI
+    [Profile0]
+    Name=gaky
+    IsRelative=1
+    Path=gaky.default
+    Default=1
+
+    [General]
+    StartWithLastProfile=1
+    Version=2
+    INI
+    cat > "$PROF/prefs.js" <<PREFS
+    user_pref("mail.accountmanager.accounts", "account1");
+    user_pref("mail.accountmanager.defaultaccount", "account1");
+    user_pref("mail.account.account1.identities", "id1");
+    user_pref("mail.account.account1.server", "server1");
+    user_pref("mail.identity.id1.fullName", "{{ ws_apps_mail_user }}");
+    user_pref("mail.identity.id1.useremail", "$EMAIL");
+    user_pref("mail.identity.id1.smtpServer", "smtp1");
+    user_pref("mail.server.server1.hostname", "{{ ws_apps_mail_host }}");
+    user_pref("mail.server.server1.name", "$EMAIL");
+    user_pref("mail.server.server1.type", "imap");
+    user_pref("mail.server.server1.port", 143);
+    user_pref("mail.server.server1.userName", "$EMAIL");
+    user_pref("mail.server.server1.socketType", 0);
+    user_pref("mail.smtpserver.smtp1.hostname", "{{ ws_apps_mail_host }}");
+    user_pref("mail.smtpserver.smtp1.port", {{ ws_apps_mail_port }});
+    user_pref("mail.smtpserver.smtp1.username", "$EMAIL");
+    user_pref("mail.smtpserver.smtp1.try_ssl", 0);
+    user_pref("mail.smtpservers", "smtp1");
+    PREFS
+    chown -R {{ ws_apps_mail_user }} "$HOME_DIR/.thunderbird"
+  args:
+    executable: /bin/bash
+  failed_when: false
+  changed_when: true
+  when:
+    - ws_apps_mail_enabled | default(false) | bool
+    - (ws_apps_mail_user | default('')) | length > 0
+
+- name: Configure the git credential store for the dev persona
+  when:
+    - ws_apps_devsync_enabled | default(false) | bool
+    - (ws_apps_devsync_user | default('')) | length > 0
+  vars:
+    _email: "{{ ws_apps_devsync_email | default(ws_apps_devsync_user ~ '@gaky.eu', true) }}"
+  block:
+    - name: Resolve the dev user's home directory
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ ws_apps_devsync_user }}"
+    - name: Set home fact
+      ansible.builtin.set_fact:
+        _devhome: "{{ getent_passwd[ws_apps_devsync_user][4] }}"
+    - name: Write ~/.git-credentials (off-command-line auth)
+      ansible.builtin.copy:
+        content: "http://{{ ws_apps_devsync_user }}:{{ ws_apps_devsync_gitea_password }}@{{ ws_apps_gitea_host }}\n"
+        dest: "{{ _devhome }}/.git-credentials"
+        owner: "{{ ws_apps_devsync_user }}"
+        mode: "0600"
+    - name: Write ~/.gitconfig (force credential.helper store + identity)
+      ansible.builtin.copy:
+        content: |
+          [user]
+          	name = {{ ws_apps_devsync_user }}
+          	email = {{ _email }}
+          [credential]
+          	helper =
+          	helper = store
+          [pull]
+          	rebase = true
+        dest: "{{ _devhome }}/.gitconfig"
+        owner: "{{ ws_apps_devsync_user }}"
+        mode: "0644"

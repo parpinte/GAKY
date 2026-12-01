@@ -1,0 +1,8 @@
+---
+- name: Dispatch to Windows app install
+  ansible.builtin.include_tasks: windows.yml
+  when: ansible_os_family == "Windows"
+
+- name: Dispatch to Linux app install
+  ansible.builtin.include_tasks: linux.yml
+  when: ansible_os_family != "Windows"

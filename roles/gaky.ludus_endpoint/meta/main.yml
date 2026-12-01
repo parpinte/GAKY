@@ -1,0 +1,21 @@
+---
+galaxy_info:
+  role_name: ludus_endpoint
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Applies per-workstation privilege policy on domain-joined Windows members:
+    adds domain groups to the local Administrators group and denies interactive/
+    network/RDP logon for isolated departments. Parameterized via role_vars.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Windows
+      versions:
+        - all
+  galaxy_tags:
+    - windows
+    - ludus
+    - hardening
+# Collections required on the Ludus control node: ansible.windows
+dependencies: []

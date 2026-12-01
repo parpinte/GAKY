@@ -1,0 +1,147 @@
+---
+- name: Install helper tooling (always in Debian main)
+  ansible.builtin.apt:
+    name: [jq, curl, gpg, ca-certificates, tcpdump, dnsutils]
+    state: present
+    update_cache: true
+
+# Suricata lives in bookworm 'main' (6.0.x) but some Debian-12 cloud/template sources.lists
+# don't index it ("No package matching 'suricata' is available"). Try the base repo first;
+# if that fails, enable bookworm-backports (ships Suricata 7.x) and install from there.
+- name: Install Suricata (base repo, fall back to bookworm-backports)
+  block:
+    - name: Install Suricata + suricata-update from the configured repos
+      ansible.builtin.apt:
+        name: [suricata, suricata-update]
+        state: present
+        update_cache: true
+  rescue:
+    - name: Enable bookworm-backports (Suricata not in the base index on this box)
+      ansible.builtin.apt_repository:
+        repo: "deb http://deb.debian.org/debian bookworm-backports main"
+        filename: bookworm-backports
+        state: present
+    - name: Install Suricata + suricata-update from bookworm-backports
+      ansible.builtin.apt:
+        name: [suricata, suricata-update]
+        state: present
+        update_cache: true
+        default_release: bookworm-backports
+
+- name: Determine the monitor interface
+  ansible.builtin.set_fact:
+    suricata_iface: "{{ suricata_monitor_interface if suricata_monitor_interface else ansible_default_ipv4.interface }}"
+
+# ---------------- suricata.yaml ----------------
+- name: Set HOME_NET to the range
+  ansible.builtin.replace:
+    path: /etc/suricata/suricata.yaml
+    regexp: '^(\s*HOME_NET:\s*).*$'
+    replace: '\g<1>"{{ suricata_home_net }}"'
+
+- name: Set EXTERNAL_NET
+  ansible.builtin.replace:
+    path: /etc/suricata/suricata.yaml
+    regexp: '^(\s*EXTERNAL_NET:\s*).*$'
+    replace: '\g<1>"{{ suricata_external_net }}"'
+
+# The shipped af-packet (and pcap) sections default to "interface: eth0". Point them at the
+# real monitor NIC. Modern suricata.service runs `suricata --af-packet` and uses the first
+# af-packet interface from suricata.yaml.
+- name: Point capture at the monitor interface
+  ansible.builtin.replace:
+    path: /etc/suricata/suricata.yaml
+    regexp: 'interface: eth0'
+    replace: "interface: {{ suricata_iface }}"
+
+- name: Also set the sysv default (LISTENMODE + IFACE)
+  ansible.builtin.lineinfile:
+    path: /etc/default/suricata
+    regexp: '^{{ item.k }}='
+    line: '{{ item.k }}={{ item.v }}'
+    create: true
+  loop:
+    - { k: "LISTENMODE", v: "af-packet" }
+    - { k: "IFACE",      v: "{{ suricata_iface }}" }
+  failed_when: false
+
+# ---------------- rules ----------------
+- name: Update Suricata rules (ET Open)
+  ansible.builtin.command: suricata-update
+  register: suricata_rules
+  changed_when: "'Writing rules' in suricata_rules.stdout or 'Adding' in suricata_rules.stdout"
+  failed_when: false
+  when: suricata_update_rules | bool
+
+- name: Enable + (re)start Suricata
+  ansible.builtin.systemd:
+    name: suricata
+    state: restarted
+    enabled: true
+    daemon_reload: true
+
+# ---------------- EveBox local viewer ----------------
+# ignore_errors (not failed_when — that's task-only) so a repo/version hiccup in EveBox
+# never fails the whole deploy; core Suricata is already up by this point.
+- name: Install + configure EveBox (local Suricata alert UI)
+  when: suricata_install_evebox | bool
+  ignore_errors: true
+  block:
+    - name: Ensure keyrings dir exists
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+
+    - name: Add the EveBox apt signing key
+      ansible.builtin.get_url:
+        url: https://evebox.org/files/GPG-KEY-evebox
+        dest: /etc/apt/keyrings/evebox.asc
+        mode: "0644"
+
+    - name: Add the EveBox apt repository
+      ansible.builtin.apt_repository:
+        repo: "deb [signed-by=/etc/apt/keyrings/evebox.asc] https://evebox.org/files/debian stable main"
+        filename: evebox
+        state: present
+
+    - name: Install EveBox
+      ansible.builtin.apt:
+        name: evebox
+        state: present
+        update_cache: true
+
+    - name: EveBox data directory
+      ansible.builtin.file:
+        path: /var/lib/evebox
+        state: directory
+        mode: "0755"
+
+    - name: EveBox systemd unit (sqlite datastore reading eve.json)
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/evebox.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=EveBox Server (Suricata alert viewer)
+          After=network.target suricata.service
+          [Service]
+          ExecStart=/usr/bin/evebox server --datastore sqlite --data-directory /var/lib/evebox --input /var/log/suricata/eve.json --host 0.0.0.0 --port {{ suricata_evebox_port }} {{ '' if (suricata_evebox_auth | bool) else '--no-auth' }}
+          Restart=always
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Enable + start EveBox
+      ansible.builtin.systemd:
+        name: evebox
+        state: restarted
+        enabled: true
+        daemon_reload: true
+
+- name: Show where Suricata + EveBox live
+  ansible.builtin.debug:
+    msg: >-
+      Suricata sniffing {{ suricata_iface }} (HOME_NET {{ suricata_home_net }}).
+      Local alerts: tail -f /var/log/suricata/fast.log  ·  eve.json: /var/log/suricata/eve.json .
+      {% if suricata_install_evebox | bool %}EveBox UI: http://{{ ansible_default_ipv4.address }}:{{ suricata_evebox_port }}{% endif %}
+      NOTE: feed it traffic with the Proxmox host-side port mirror (see the test config header).

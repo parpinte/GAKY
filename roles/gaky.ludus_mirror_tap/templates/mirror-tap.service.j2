@@ -1,0 +1,14 @@
+[Unit]
+Description=GAKY sensor-side GRE tap ({{ mirror_iface }}) for Suricata/Zeek
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Create the gretap that decapsulates the router's mirrored traffic, bring it up promisc.
+ExecStart=/bin/bash -c 'ip link show {{ mirror_iface }} >/dev/null 2>&1 || ip link add {{ mirror_iface }} type gretap remote {{ mirror_remote_ip }} local {{ mirror_local_ip }}; ip link set {{ mirror_iface }} up; ip link set {{ mirror_iface }} promisc on'
+ExecStop=/bin/bash -c 'ip link set {{ mirror_iface }} down; ip link del {{ mirror_iface }} || true'
+
+[Install]
+WantedBy=multi-user.target

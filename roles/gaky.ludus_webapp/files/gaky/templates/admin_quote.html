@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Quote email preview</h1>
+<div class="formbox">
+  <form method="post" action="{{ url_for('admin.quote_preview') }}">
+    <textarea name="template" rows="4" cols="60">{{ tpl }}</textarea>
+    <button>Render</button>
+  </form>
+  <p class="muted">Template supports variables like company name. e.g. Dear {{ '{{' }}customer{{ '}}' }},</p>
+  {% if rendered is not none %}<div class="out rendered">{{ rendered | safe }}</div>{% endif %}
+</div>
+{% endblock %}

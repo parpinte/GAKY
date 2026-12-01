@@ -1,0 +1,20 @@
+---
+# gaky.ludus_zeek — install Zeek NSM on the SOC sensor box and sniff the mirrored
+# traffic (the router GRE tap interface). Writes JSON logs that the Fleet 'zeek'
+# integration ships to ELK. Co-located with Suricata on one sensor (both read the
+# same mirror interface).
+
+# Zeek is installed from the official OpenSUSE OBS repo (Debian has no recent Zeek).
+zeek_obs_repo: "https://download.opensuse.org/repositories/security:/zeek/Debian_12"
+zeek_prefix: /opt/zeek                     # OBS package installs here
+
+# Interface Zeek sniffs. This is the sensor-side GRE tap the router mirrors into
+# (created by the mirror step; see deploy-suricata/). Override if different.
+zeek_interface: mirror0
+
+# Networks Zeek treats as local (for conn direction / stats).
+zeek_local_nets:
+  - "10.12.0.0/16"
+
+zeek_use_json: true                        # JSON logs for the Elastic zeek integration
+zeek_log_dir: "{{ zeek_prefix }}/logs"     # current logs live in {{ zeek_log_dir }}/current

@@ -1,0 +1,125 @@
+---
+- name: Assert this is a RHEL-family box (FreeIPA server needs EL9)
+  ansible.builtin.assert:
+    that: ansible_os_family == "RedHat"
+    fail_msg: "gaky.ludus_freeipa targets Rocky/AlmaLinux 9, not {{ ansible_distribution }}."
+
+- name: Derive the short hostname
+  ansible.builtin.set_fact:
+    ipa_shortname: "{{ ipa_hostname.split('.')[0] }}"
+
+- name: Set the server FQDN (FreeIPA refuses to install without a proper FQDN)
+  ansible.builtin.hostname:
+    name: "{{ ipa_hostname }}"
+
+- name: Pin the FQDN + short name in /etc/hosts (must resolve to the real IP, not 127.0.0.1)
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^{{ ipa_ip }}\s'
+    line: "{{ ipa_ip }} {{ ipa_hostname }} {{ ipa_shortname }}"
+    state: present
+
+- name: Ensure IPv6 is enabled in the kernel (FreeIPA install fails otherwise)
+  ansible.posix.sysctl:
+    name: "{{ item }}"
+    value: "0"
+    sysctl_set: true
+    state: present
+    reload: true
+  loop:
+    - net.ipv6.conf.all.disable_ipv6
+    - net.ipv6.conf.lo.disable_ipv6
+
+- name: Install the FreeIPA server packages (+ DNS, + trust bits)
+  ansible.builtin.dnf:
+    name: "{{ ['ipa-server', 'ipa-server-dns'] + (['ipa-server-trust-ad'] if ipa_configure_ad_trust else []) }}"
+    state: present
+
+- name: Check whether FreeIPA is already configured (idempotency guard)
+  ansible.builtin.stat:
+    path: /etc/ipa/default.conf
+  register: ipa_conf
+
+- name: Build the ipa-server-install argument list
+  ansible.builtin.set_fact:
+    ipa_install_args: >-
+      -U
+      --realm {{ ipa_realm | quote }}
+      --domain {{ ipa_domain | quote }}
+      --ds-password {{ ipa_dm_password | quote }}
+      --admin-password {{ ipa_admin_password | quote }}
+      --hostname {{ ipa_hostname | quote }}
+      --ip-address {{ ipa_ip }}
+      --no-ntp
+      {% if ipa_setup_dns %}--setup-dns --auto-reverse {% if ipa_dns_forwarders | length > 0 %}{% for f in ipa_dns_forwarders %}--forwarder {{ f }} {% endfor %}{% else %}--no-forwarders {% endif %}{% else %}--no-host-dns {% endif %}
+  when: not ipa_conf.stat.exists
+
+- name: Run ipa-server-install (this takes several minutes)
+  ansible.builtin.command: "ipa-server-install {{ ipa_install_args }}"
+  when: not ipa_conf.stat.exists
+  register: ipa_install
+  changed_when: ipa_install.rc == 0
+  # FreeIPA install is long; give it room
+  async: 1800
+  poll: 30
+
+- name: Open the FreeIPA firewall services (no-op if firewalld is not running)
+  ansible.posix.firewalld:
+    service: "{{ item }}"
+    permanent: true
+    immediate: true
+    state: enabled
+  loop: [freeipa-4, dns, ntp]
+  failed_when: false
+
+- name: Obtain a Kerberos TGT for admin (needed for the ipa CLI below)
+  ansible.builtin.shell: "echo '{{ ipa_admin_password }}' | kinit admin"
+  changed_when: false
+
+- name: Create a demo POSIX user (proves login/HBAC/sudo without AD)
+  ansible.builtin.shell: >-
+    ipa user-show {{ ipa_demo_user.login }} ||
+    echo '{{ ipa_demo_user.password }}' | ipa user-add {{ ipa_demo_user.login }}
+    --first={{ ipa_demo_user.first }} --last={{ ipa_demo_user.last }} --password
+  register: ipa_demo
+  changed_when: "'Added user' in ipa_demo.stdout"
+  failed_when: ipa_demo.rc != 0 and 'already exists' not in ipa_demo.stderr
+
+- name: Ensure a broad sudo rule exists for the demo (lab convenience)
+  ansible.builtin.shell: >-
+    ipa sudorule-show allow_all_lab ||
+    ( ipa sudorule-add allow_all_lab --cmdcat=all &&
+      ipa sudorule-add-user allow_all_lab --users={{ ipa_demo_user.login }} )
+  changed_when: false
+  failed_when: false
+
+# -------------------- PHASE 2: AD trust (guarded) --------------------
+- name: Configure the AD trust
+  when: ipa_configure_ad_trust
+  block:
+    - name: Enable the AD trust controller on this IPA master
+      ansible.builtin.command: >-
+        ipa-adtrust-install -U
+        --netbios-name=IPA
+        --admin-password {{ ipa_admin_password | quote }}
+        --add-sids
+      args:
+        creates: /var/lib/sss/pubconf/kdcinfo.{{ ipa_realm }}
+
+    - name: Add a conditional forwarder so IPA can resolve the AD domain
+      ansible.builtin.command: >-
+        ipa dnsforwardzone-add {{ ipa_ad_domain }}.
+        --forwarder={{ ipa_dns_forwarders[0] | default('10.12.10.11') }}
+        --forward-policy=only
+      register: ipa_fwd
+      changed_when: "'Created' in ipa_fwd.stdout"
+      failed_when: ipa_fwd.rc != 0 and 'already exists' not in ipa_fwd.stderr
+
+    - name: "Establish the trust to gaky.lab (one-way — IPA trusts AD)"
+      ansible.builtin.shell: >-
+        echo '{{ ipa_ad_admin_password }}' |
+        ipa trust-add {{ ipa_ad_domain }} --type=ad
+        --admin '{{ ipa_ad_admin }}' --password --one-way
+      register: ipa_trust
+      changed_when: "'Added Active Directory trust' in ipa_trust.stdout"
+      failed_when: ipa_trust.rc != 0 and 'already' not in (ipa_trust.stderr | lower)

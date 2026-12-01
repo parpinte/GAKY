@@ -1,0 +1,12 @@
+---
+wazuh_version: "4.9"
+
+wazuh_indexer_ip: "10.12.40.16"
+wazuh_manager_ip: "10.12.40.11"     # this box (wazuh / M13)
+
+wazuh_server_node: "wazuh-1"
+wazuh_dashboard_node: "dashboard-1"
+
+wazuh_base_dir: /opt/wazuh-install
+# Path on the control node where the indexer role dropped the cert bundle.
+wazuh_cert_bundle_control: /tmp/gaky-wazuh-install-files.tar

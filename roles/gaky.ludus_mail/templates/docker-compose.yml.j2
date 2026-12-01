@@ -1,0 +1,68 @@
+# Managed by gaky.ludus_mail - docker-mailserver + Roundcube, deliberately insecure.
+services:
+  mailserver:
+    image: {{ mail_image }}:{{ mail_image_tag }}
+    container_name: mailserver
+    hostname: {{ mail_hostname }}
+    # Ludus Debian template has AppArmor in-kernel but no apparmor_parser
+    security_opt:
+      - apparmor=unconfined
+    environment:
+      # ---- STARTTLS OFFERED (self-signed) so the Outlook desktop app can connect ----
+      # Classic Outlook 2024 refuses to build a profile against a no-TLS IMAP server
+      # (MAPI_E_UNCONFIGURED / 0x8004011C). We offer STARTTLS on 143/587, but the
+      # dovecot.cf + postfix-main/master.cf overrides keep `ssl = yes` (TLS OFFERED,
+      # not required) and `auth_allow_cleartext = yes` / submission tls_security_level
+      # = may, so PLAINTEXT IMAP/SMTP auth STILL works for the GHOSTS NPC clients and
+      # the attacker (sniffable creds preserved = the intended insecurity + dataset).
+      SSL_TYPE: "manual"
+      SSL_CERT_PATH: "/tmp/docker-mailserver/ssl/cert.pem"
+      SSL_KEY_PATH: "/tmp/docker-mailserver/ssl/key.pem"
+      # ---- INSECURE: allow sender spoofing (phishing scenarios) ----
+      SPOOF_PROTECTION: "0"
+      # ---- keep it light + no defenses (on-theme) ----
+      ENABLE_RSPAMD: "0"
+      ENABLE_CLAMAV: "0"
+      ENABLE_FAIL2BAN: "0"
+      ENABLE_SPAMASSASSIN: "0"
+      ENABLE_OPENDKIM: "0"
+      ENABLE_OPENDMARC: "0"
+      # ---- NO content filtering: amavis bounces/quarantines mail on "bad headers"
+      # (e.g. BAD-HEADER-0), which blocked the Outlook desktop app's messages. Off =
+      # on-theme (no defenses) AND lets mail flow straight to the inbox. ----
+      ENABLE_AMAVIS: "0"
+      AMAVIS_LOGLEVEL: "-1"
+      # let the roundcube container (same docker net) submit mail
+      PERMIT_DOCKER: "connected-networks"
+      POSTMASTER_ADDRESS: "postmaster@{{ mail_domain }}"
+      LOG_LEVEL: "info"
+      ONE_DIR: "1"
+    ports:
+      - "25:25"      # SMTP
+      - "143:143"    # IMAP (plaintext)
+      - "587:587"    # submission
+    volumes:
+      - {{ mail_base_dir }}/dms/mail-data:/var/mail
+      - {{ mail_base_dir }}/dms/mail-state:/var/mail-state
+      - {{ mail_base_dir }}/dms/mail-logs:/var/log/mail
+      - {{ mail_base_dir }}/dms/config:/tmp/docker-mailserver
+      - /etc/localtime:/etc/localtime:ro
+    restart: always
+
+  roundcube:
+    image: {{ roundcube_image }}:{{ roundcube_image_tag }}
+    container_name: roundcube
+    security_opt:
+      - apparmor=unconfined
+    depends_on:
+      - mailserver
+    environment:
+      ROUNDCUBEMAIL_DEFAULT_HOST: "mailserver"     # plain IMAP, no TLS
+      ROUNDCUBEMAIL_DEFAULT_PORT: "143"
+      ROUNDCUBEMAIL_SMTP_SERVER: "mailserver"
+      ROUNDCUBEMAIL_SMTP_PORT: "587"
+      ROUNDCUBEMAIL_DB_TYPE: "sqlite"
+      ROUNDCUBEMAIL_PLUGINS: "archive,zipdownload"
+    ports:
+      - "{{ webmail_port }}:80"
+    restart: always

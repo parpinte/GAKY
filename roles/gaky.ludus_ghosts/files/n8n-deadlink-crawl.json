@@ -1,0 +1,157 @@
+{
+ "name": "Dead-Link Crawl (benign 404 burst)",
+ "nodes": [
+  {
+   "parameters": {},
+   "id": "dlc_manual",
+   "name": "Manual Trigger",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    -496,
+    -48
+   ]
+  },
+  {
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "minutes",
+       "minutesInterval": 20
+      }
+     ]
+    }
+   },
+   "id": "dlc_sched",
+   "name": "Schedule Trigger",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    -496,
+    128
+   ]
+  },
+  {
+   "parameters": {
+    "url": "http://ghosts-api:5000/api/machines",
+    "options": {}
+   },
+   "id": "dlc_get",
+   "name": "Get Machines",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    -288,
+    48
+   ]
+  },
+  {
+   "parameters": {
+    "jsCode": "const machines=$('Get Machines').all().map(i=>i.json);\nconst exts=machines.filter(m=>/extworld/i.test((m.name||m.host||''))).sort((a,b)=>String(b.lastReportedUtc||'').localeCompare(String(a.lastReportedUtc||'')));\nif(!exts.length){ return []; }\nconst machineId=exts[0].id;\n// Benign dead-link crawl / uptime+SEO checker hitting STALE (removed) storefront URLs -> a 404 burst\n// from a single source => trips GAKY-BEN-02 (and the confusable GAKY-ATK-02 dir-brute twin).\nconst VNETS=['66.249.66','40.77.167','157.55.39','72.21.1','84.80.0','81.2.69','212.185.1','17.58.97'];\nconst ip=VNETS[Math.floor(Math.random()*VNETS.length)]+'.'+(2+Math.floor(Math.random()*120));\nconst n=35+Math.floor(Math.random()*15);\nconst cmd='IP='+ip+'; PATHS=(legacy/catalog old/product archive/item sitemap/page promo/2019 downloads/spec catalogue/v1 shop/deprecated); for i in $(seq 1 '+n+'); do p=${PATHS[$((RANDOM%8))]}; curl -s -o /dev/null -H X-Forwarded-For:$IP http://web.gaky.eu/$p-$i.html; done';\nconst update={id:'00000000-0000-0000-0000-000000000000',status:'Run',timeLineHandlers:[{handlerType:'Bash',initial:'',utcTimeOn:'00:00:00',utcTimeOff:'24:00:00',handlerArgs:{},loop:false,timeLineEvents:[{command:cmd,commandArgs:[],delayAfter:0,delayBefore:0}]}]};\nreturn [{json:{machineId, summary:'[DeadLinkCrawl] '+ip+' crawling '+n+' stale URLs on web.gaky.eu', requestBody:{machineId,type:'TimelinePartial',status:'Active',update}}}];"
+   },
+   "id": "dlc_build",
+   "name": "Build Crawl",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    -48,
+    48
+   ]
+  },
+  {
+   "parameters": {
+    "amount": "={{ Math.floor(Math.random()*30) }}"
+   },
+   "id": "dlc_jit",
+   "name": "Crawl Jitter",
+   "type": "n8n-nodes-base.wait",
+   "typeVersion": 1.1,
+   "position": [
+    144,
+    48
+   ],
+   "webhookId": "9dca542e-d01b-4959-a8fc-1b244988f21f"
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "http://ghosts-api:5000/api/timelines",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.requestBody) }}",
+    "options": {}
+   },
+   "id": "dlc_post",
+   "name": "POST Timeline",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    400,
+    48
+   ]
+  }
+ ],
+ "connections": {
+  "Manual Trigger": {
+   "main": [
+    [
+     {
+      "node": "Get Machines",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Schedule Trigger": {
+   "main": [
+    [
+     {
+      "node": "Get Machines",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Get Machines": {
+   "main": [
+    [
+     {
+      "node": "Build Crawl",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Build Crawl": {
+   "main": [
+    [
+     {
+      "node": "Crawl Jitter",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Crawl Jitter": {
+   "main": [
+    [
+     {
+      "node": "POST Timeline",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "binaryMode": "separate"
+ },
+ "active": false
+}

@@ -1,0 +1,24 @@
+---
+galaxy_info:
+  role_name: ludus_wazuh_agent
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Installs the Wazuh agent on an endpoint (Windows via MSI, Debian via apt) and
+    enrolls it to the Wazuh manager so its logs flow into the SIEM/indexer. OS-aware
+    so the same role works on every Windows and Linux box.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Windows
+      versions:
+        - all
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - wazuh
+    - agent
+    - siem
+    - ludus
+dependencies: []

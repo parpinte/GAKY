@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="formbox">
+  <h1>Open a support ticket</h1>
+  <form method="post" action="{{ url_for('tickets.ticket_new') }}" enctype="multipart/form-data">
+    <label>Subject <input name="subject"></label>
+    <label>Message <textarea name="body"></textarea></label>
+    <label>Attachment <input type="file" name="attachment"></label>
+    <button>Submit ticket</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+---
+gaky_netbios: GAKY
+
+# Domain groups that become members of the LOCAL Administrators group on this box.
+# e.g. ["GG_WorkstationAdmins", "GG_Dev"]
+gaky_local_admin_groups: []
+
+# Domain groups DENIED all logon (interactive + network + RDP) on this box.
+# Used for HR<->Finance machine isolation. e.g. ["GG_Finance"]
+gaky_deny_logon_groups: []
+
+# Domain groups ALLOWED to log on interactively / via RDP on this box. When set,
+# it becomes a strict ALLOWLIST: SeInteractiveLogonRight + SeRemoteInteractiveLogonRight
+# are RESET to BUILTIN\Administrators + these groups only, replacing the Windows default
+# (which grants BUILTIN\Users -> all Domain Users can log on to any member). Local
+# admins (Domain Admins, GG_WorkstationAdmins) keep access via BUILTIN\Administrators.
+# Leave empty to keep the default (everyone) behavior. e.g. ["GG_HR"]
+gaky_allow_logon_groups: []

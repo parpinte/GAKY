@@ -1,0 +1,15 @@
+---
+galaxy_info:
+  role_name: ludus_wazuh_server
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Installs the Wazuh all-in-one stack (indexer + manager + dashboard) headlessly via
+    the official assistant. Second SIEM alongside ELK. Needs >= 8 GB RAM.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions: [all]
+  galaxy_tags: [wazuh, siem, soc, ludus]
+dependencies: []

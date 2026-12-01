@@ -1,0 +1,99 @@
+---
+- name: Fail if an unknown log_profile was requested
+  ansible.builtin.assert:
+    that: log_profile in winlogbeat_profiles
+    fail_msg: "log_profile '{{ log_profile }}' is not defined in winlogbeat_profiles: {{ winlogbeat_profiles.keys() | list }}"
+
+# ============================ Sysmon ============================
+- name: Install Sysmon (populates the Sysmon/Operational channel)
+  when: winlogbeat_install_sysmon | bool
+  block:
+    - name: Download Sysmon
+      ansible.windows.win_get_url:
+        url: "{{ winlogbeat_sysmon_zip_url }}"
+        dest: 'C:\Windows\Temp\Sysmon.zip'
+
+    - name: Extract Sysmon
+      ansible.windows.win_shell: "Expand-Archive -Path 'C:\\Windows\\Temp\\Sysmon.zip' -DestinationPath 'C:\\Windows\\Temp\\Sysmon' -Force"
+      args:
+        creates: 'C:\Windows\Temp\Sysmon\Sysmon64.exe'
+
+    - name: Download the Sysmon config
+      ansible.windows.win_get_url:
+        url: "{{ winlogbeat_sysmon_config_url }}"
+        dest: 'C:\Windows\Temp\sysmonconfig.xml'
+
+    - name: Check whether Sysmon is already installed
+      ansible.windows.win_service_info:
+        name: Sysmon64
+      register: sysmon_info
+      failed_when: false
+
+    - name: Install Sysmon with the config
+      ansible.windows.win_shell: "C:\\Windows\\Temp\\Sysmon\\Sysmon64.exe -accepteula -i C:\\Windows\\Temp\\sysmonconfig.xml"
+      when: not (sysmon_info.exists | default(false))
+
+# ============================ Winlogbeat ============================
+- name: Download Winlogbeat
+  ansible.windows.win_get_url:
+    url: "{{ winlogbeat_zip_url }}"
+    dest: 'C:\Windows\Temp\winlogbeat.zip'
+
+- name: Extract Winlogbeat into Program Files
+  ansible.windows.win_shell: "Expand-Archive -Path 'C:\\Windows\\Temp\\winlogbeat.zip' -DestinationPath 'C:\\Program Files' -Force"
+  args:
+    creates: '{{ winlogbeat_install_dir }}\winlogbeat.exe'
+
+- name: Deploy the Winlogbeat config (profile {{ log_profile }})
+  ansible.windows.win_copy:
+    content: "{{ lookup('template', 'winlogbeat.yml.j2') }}"
+    dest: '{{ winlogbeat_install_dir }}\winlogbeat.yml'
+  notify: restart winlogbeat
+
+- name: Check whether the Winlogbeat service exists
+  ansible.windows.win_service_info:
+    name: winlogbeat
+  register: wlb_info
+  failed_when: false
+
+- name: Install the Winlogbeat service
+  ansible.windows.win_shell: ".\\install-service-winlogbeat.ps1"
+  args:
+    chdir: '{{ winlogbeat_install_dir }}'
+  when: not (wlb_info.exists | default(false))
+
+- name: Ensure Winlogbeat is enabled and running
+  ansible.windows.win_service:
+    name: winlogbeat
+    start_mode: auto
+    state: started
+
+# ---- ECS normalization: install the Winlogbeat ingest pipelines into Elasticsearch ----
+# The Security/Sysmon/PowerShell modules do their ECS field mapping (event.category,
+# event.type, process.command_line/args, etc.) via ES INGEST pipelines, dispatched by a
+# per-version "routing" pipeline keyed on winlog.channel. The Beat only auto-installs them
+# when using the ES output; we ship via Logstash, so without this the events arrive as raw
+# winlog.event_data.* and ~all EQL rules match nothing. Logstash then routes events through
+# the routing pipeline (see gaky.ludus_elk/templates/logstash.conf.j2, pipeline => ...-routing).
+# Only one box needs to succeed (pipelines are cluster-wide); best-effort + marker so it
+# retries next deploy if ES was briefly unreachable.
+- name: Install the Winlogbeat index template + ingest pipelines into Elasticsearch
+  # --index-management loads the ECS field mappings (event.code etc. as keyword); ilm=false
+  # + a broad winlogbeat-* pattern makes the template match the dated indices Logstash writes
+  # (winlogbeat-8.15.3-YYYY.MM.dd), with no data-stream/ILM conflict. --pipelines installs the
+  # Security/Sysmon/PowerShell routing pipelines that Logstash then routes events through.
+  ansible.windows.win_shell: >-
+    & '.\winlogbeat.exe' setup --index-management --pipelines
+    -E setup.ilm.enabled=false
+    -E setup.template.name=winlogbeat
+    -E setup.template.pattern=winlogbeat-*
+    -E output.logstash.enabled=false
+    -E "output.elasticsearch.hosts=['{{ beats_es_host }}']"
+    -E "output.elasticsearch.username={{ beats_es_user }}"
+    -E "output.elasticsearch.password={{ beats_es_password }}";
+    if ($LASTEXITCODE -eq 0) { New-Item -ItemType File -Force -Path '{{ winlogbeat_install_dir }}\.es_setup_done' | Out-Null }
+  args:
+    chdir: '{{ winlogbeat_install_dir }}'
+    creates: '{{ winlogbeat_install_dir }}\.es_setup_done'
+  when: winlogbeat_install_pipelines | bool
+  failed_when: false

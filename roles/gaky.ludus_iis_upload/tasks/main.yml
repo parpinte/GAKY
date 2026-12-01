@@ -1,0 +1,101 @@
+---
+# Deliberately vulnerable IIS file-upload on mfg-mes01 / SRV02 (GOAD Castelblack-style
+# web foothold). Landing page = the static GOAD SAMPLE PAGE; /upload.aspx = unrestricted
+# upload into /uploads/ (script-executable) -> drop an .aspx web shell -> RCE as the IIS
+# app-pool identity (SeImpersonate -> SYSTEM is the intended next step).
+# NOTE: this is a GAKY enhancement BEYOND upstream GOAD (which ships only the static page).
+# The SMB-to-webroot share is intentionally NOT created here (kept off on purpose).
+
+- name: Enable the Windows Update service (feature install needs it, else 0x80070422)
+  ansible.windows.win_service:
+    name: wuauserv
+    state: started
+    start_mode: auto
+
+- name: Install IIS + ASP.NET 4.x (so uploaded .aspx web shells execute)
+  ansible.windows.win_feature:
+    name:
+      - Web-Server
+      - Web-Common-Http
+      - Web-Default-Doc
+      - Web-Static-Content
+      - Web-Http-Errors
+      - Web-Asp-Net45
+      - Web-Net-Ext45
+      - Web-ISAPI-Ext
+      - Web-ISAPI-Filter
+      - Web-Mgmt-Console
+    state: present
+    include_management_tools: true
+  register: iis_feat
+
+- name: Ensure the web root exists
+  ansible.windows.win_file:
+    path: "{{ iis_upload_webroot }}"
+    state: directory
+
+- name: Deploy the GOAD landing page + the vulnerable upload page
+  ansible.windows.win_copy:
+    src: "{{ item.src }}"
+    dest: "{{ iis_upload_webroot }}\\{{ item.dest }}"
+  loop:
+    - { src: index.html,  dest: index.html }
+    - { src: upload.aspx, dest: upload.aspx }
+
+- name: Create the (web-writable, script-executable) uploads directory
+  ansible.windows.win_file:
+    path: "{{ iis_upload_dir }}"
+    state: directory
+
+- name: Grant WRITE on uploads so the web app can save uploads (deliberate weakness)
+  ansible.windows.win_shell: >
+    icacls "{{ iis_upload_dir }}"
+    /grant "*S-1-5-32-568:(OI)(CI)(M)"
+    /grant "*S-1-5-17:(OI)(CI)(M)"
+    /grant "*S-1-1-0:(OI)(CI)(M)"
+    /grant "IIS APPPOOL\DefaultAppPool:(OI)(CI)(M)"
+  args:
+    executable: cmd.exe
+  failed_when: false
+  changed_when: true
+# S-1-5-32-568 = IIS_IUSRS, S-1-5-17 = IUSR, S-1-1-0 = Everyone (SIDs avoid name-resolution failures)
+
+- name: Ensure the Default Web Site / W3SVC is running
+  ansible.windows.win_service:
+    name: W3SVC
+    state: started
+    start_mode: auto
+
+- name: Open the Windows firewall for HTTP :80 (netsh - no extra collection needed)
+  ansible.windows.win_shell: >
+    netsh advfirewall firewall show rule name="GAKY MFG MES IIS HTTP" >nul 2>&1 ||
+    netsh advfirewall firewall add rule name="GAKY MFG MES IIS HTTP" dir=in action=allow protocol=TCP localport=80
+  args:
+    executable: cmd.exe
+  failed_when: false
+  changed_when: true
+
+# --- Keep the SMB-to-webroot foothold OFF (user chose upload RCE only) ---
+- name: Ensure the SMB share on the web root stays absent
+  ansible.windows.win_share:
+    name: "{{ iis_upload_share_name }}"
+    state: absent
+
+- name: Ensure the anonymous/guest SMB weakening stays reverted
+  ansible.windows.win_shell: |
+    net user guest /active:no
+    reg add "HKLM\SYSTEM\CurrentControlSet\Control\Lsa" /v EveryoneIncludesAnonymous /t REG_DWORD /d 0 /f
+    reg add "HKLM\SYSTEM\CurrentControlSet\Control\Lsa" /v RestrictAnonymous /t REG_DWORD /d 1 /f
+    reg add "HKLM\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters" /v RestrictNullSessAccess /t REG_DWORD /d 1 /f
+    reg delete "HKLM\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters" /v NullSessionShares /f
+  args:
+    executable: cmd.exe
+  failed_when: false
+  changed_when: true
+
+- name: Show result
+  ansible.builtin.debug:
+    msg: >-
+      Upload RCE restored on mfg-mes01: landing http://mfg-mes01/ (GOAD SAMPLE PAGE);
+      upload http://mfg-mes01/upload.aspx -> /uploads/ (script-executable) -> web shell -> RCE.
+      SMB-to-webroot share kept OFF. IIS changed={{ iis_feat.changed }}

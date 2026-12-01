@@ -1,0 +1,28 @@
+---
+vpn_domain: gaky.eu
+vpn_hostname: vpn.gaky.eu
+vpn_port: 1194
+vpn_proto: udp
+
+# Self-service portal: a web page ON THIS VPN SERVER where a user signs in with their
+# VPN (== AD) credentials and downloads a ready-to-use .ovpn (creds embedded). Served
+# on :80 at http://vpn.gaky.eu/ . Replaces the old /vpn page on the web app.
+vpn_portal_enabled: true
+vpn_portal_port: 80
+
+# VPN client subnet.
+vpn_subnet: "10.8.0.0"
+vpn_netmask: "255.255.255.0"
+
+# Internal VLANs to push to connected clients (so an employee reaches the corp net).
+vpn_push_routes:
+  - "10.12.10.0 255.255.255.0"   # Admin / AD
+  - "10.12.20.0 255.255.255.0"   # DMZ
+  - "10.12.40.0 255.255.255.0"   # SOC
+  - "10.12.50.0 255.255.255.0"   # HR
+  - "10.12.60.0 255.255.255.0"   # Finance
+
+# DNS pushed to clients (the DMZ BIND9, so they resolve gaky.eu).
+vpn_push_dns: "10.12.20.14"
+
+vpn_easyrsa_dir: /etc/openvpn/easy-rsa

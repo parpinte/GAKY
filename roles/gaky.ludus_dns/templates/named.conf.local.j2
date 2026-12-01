@@ -1,0 +1,34 @@
+// Managed by gaky.ludus_dns - split-horizon views
+
+// Internal clients (the range) see public gaky.eu + the SOC zone, and get recursion.
+view "internal" {
+    match-clients { internal-clients; };
+    recursion yes;
+    allow-query { internal-clients; };
+    forwarders { {% for f in gaky_forwarders %}{{ f }}; {% endfor %}};
+
+    zone "{{ gaky_public_domain }}" {
+        type master;
+        file "/etc/bind/zones/db.{{ gaky_public_domain }}";
+    };
+
+    zone "{{ gaky_soc_domain }}" {
+        type master;
+        file "/etc/bind/zones/db.{{ gaky_soc_domain }}";
+    };
+
+    // Root hints + localhost zones must live inside a view when views are used.
+    include "/etc/bind/named.conf.default-zones";
+};
+
+// Everyone else (the "internet"/attacker) sees ONLY the public gaky.eu records.
+view "external" {
+    match-clients { any; };
+    recursion no;
+    allow-query { any; };
+
+    zone "{{ gaky_public_domain }}" {
+        type master;
+        file "/etc/bind/zones/db.{{ gaky_public_domain }}";
+    };
+};

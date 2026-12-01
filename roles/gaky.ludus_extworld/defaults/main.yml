@@ -1,0 +1,43 @@
+---
+# gaky.ludus_extworld — the EXTERNAL WORLD simulator box. One Debian box on the "Internet" VLAN
+# that hosts many outside companies' mail domains (docker-mailserver, multi-domain) so GAKY
+# employees exchange real email with external parties. Sending is driven through GHOSTS: the
+# n8n "External World" workflow pushes Bash timelines that call ext-sendmail.py, which connects
+# straight to GAKY's mail server AS a company contact (so the SOC sees genuine inbound SMTP from
+# an external domain). This box receives GAKY's replies (so threads continue) via its own MTA +
+# the :8899 inbox-reader. Phase 2 adds web orders (gaky-shop.py) + per-company source-IP rotation.
+
+extworld_base_dir: /opt/extmail
+extworld_image: ghcr.io/docker-mailserver/docker-mailserver
+extworld_image_tag: latest
+extworld_mail_hostname: mx.ext-mail.net        # neutral MTA name; mailboxes keep their own domains
+extworld_postmaster_domain: ext-mail.net
+
+# GAKY's inbound mail server (final destination for gaky.eu) — ext-sendmail delivers here.
+extworld_gaky_mx: "10.12.20.11"
+extworld_gaky_mx_port: "25"
+
+# Storefront the external CUSTOMERS shop on (gaky-shop.py). The web box's nginx proxy is on :80 and
+# sets X-Forwarded-For, so the app logs the external (SNAT'd) src. web.gaky.eu isn't resolvable from
+# VLAN 98, so a /etc/hosts entry points the public site names at the web box.
+extworld_web_url: "http://web.gaky.eu"
+extworld_web_ip: "10.12.20.13"
+
+# One lab password for every external mailbox (only used by IMAP; the inbox-reader reads the
+# maildir directly, and ext-sendmail needs no auth for delivery to a local gaky.eu recipient).
+extworld_mailbox_password: "External2026!"
+
+# The company roster (domain, company, type, contact_local, contact_name, source_ip).
+extworld_companies_csv: companies.csv
+
+# Register the external world as first-class GHOSTS NPCs + company machines (rich personas /
+# characters / descriptions) via the GHOSTS API. Base URL (no trailing /api).
+extworld_register_npcs: true
+extworld_ghosts_api: "http://10.12.100.10:5000"
+
+# Rotating visible IPs: alias per-company (stable, 203.0.113.21-28) + per-visitor (rotating,
+# 198.51.100.11-50) public source IPs on the NIC. ext-sendmail/gaky-shop bind one per session; the
+# router (range-config router.iptables_commands + gaky-extworld-routes.service) forwards + routes
+# them back. The company stable IPs are in gaky.ludus_extworld/files/companies.csv (source_ip).
+extworld_bind_source_ips: true
+extworld_ip_iface: ens18

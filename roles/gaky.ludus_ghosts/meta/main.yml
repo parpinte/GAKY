@@ -1,0 +1,22 @@
+---
+galaxy_info:
+  role_name: ludus_ghosts
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Deploys the CMU SEI GHOSTS NPC framework server (dockerized API + Angular UI +
+    Grafana + n8n + Postgres) by cloning the repo and building from source. Meant to
+    run on an isolated management VLAN so the client->API control traffic is easy to
+    filter out of the dataset.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - ghosts
+    - npc
+    - traffic
+    - ludus
+dependencies: []

@@ -1,0 +1,658 @@
+---
+- name: Install Docker Engine (Debian repo), git + prerequisites
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - git
+      - ca-certificates
+      - curl
+    state: present
+    update_cache: true
+
+- name: Ensure Docker is running and enabled
+  ansible.builtin.systemd:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Ensure the Docker CLI-plugins directory exists
+  ansible.builtin.file:
+    path: /usr/local/lib/docker/cli-plugins
+    state: directory
+    mode: "0755"
+
+- name: Install Docker Compose v2 as a CLI plugin
+  ansible.builtin.get_url:
+    url: "https://github.com/docker/compose/releases/download/v2.29.7/docker-compose-linux-x86_64"
+    dest: /usr/local/lib/docker/cli-plugins/docker-compose
+    mode: "0755"
+
+# Elasticsearch refuses to start if this is too low - required, not optional.
+- name: Persist vm.max_map_count for Elasticsearch
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/99-elasticsearch.conf
+    content: "vm.max_map_count=262144\n"
+    mode: "0644"
+
+- name: Apply vm.max_map_count now
+  ansible.builtin.command: sysctl -w vm.max_map_count=262144
+  changed_when: false
+
+- name: Clone the docker-elk stack (8.x branch)
+  ansible.builtin.git:
+    repo: "{{ elk_repo }}"
+    dest: "{{ elk_base_dir }}"
+    version: "{{ elk_repo_version }}"
+    update: false        # don't clobber our .env pin / override on re-runs
+
+- name: Pin the Elastic stack version in the repo .env
+  ansible.builtin.replace:
+    path: "{{ elk_base_dir }}/.env"
+    regexp: '^ELASTIC_VERSION=.*$'
+    replace: "ELASTIC_VERSION={{ elk_version }}"
+
+- name: Drop the lab compose override (heaps + apparmor)
+  ansible.builtin.template:
+    src: docker-compose.override.yml.j2
+    dest: "{{ elk_base_dir }}/docker-compose.override.yml"
+    mode: "0644"
+
+# docker-elk publishes Logstash's dev TCP input on host port 50000 (tcp+udp). We ship
+# every Beat through :5044 and never use :50000, and publishing it has caused
+# `Error starting userland proxy: listen tcp4 0.0.0.0:50000: bind: address already in
+# use`, which fails the whole ELK role and (since ELK is a dependency of the beats/
+# endpoint/etc. roles) ABORTS the entire user-defined-roles phase. Compose merges `ports`
+# additively, so an override can't remove it - strip the publish from the base compose.
+# Logstash still listens on 50000 INSIDE the container; we only stop exposing it to the host.
+- name: Remove the unused Logstash 50000 host port publish (avoids 'address already in use')
+  ansible.builtin.lineinfile:
+    path: "{{ elk_base_dir }}/docker-compose.yml"
+    state: absent
+    regexp: '^\s*-\s*"?50000:50000'
+
+# CRITICAL: the stock docker-elk logstash_writer role only permits logs-generic-default,
+# logstash-* and ecs-logstash-*. Logstash (as logstash_internal) writing winlogbeat-*/
+# filebeat-* therefore gets 403 auto_create_index denied, and nothing lands in the beat
+# indices the detection rules query. The setup container (re)creates roles from these JSON
+# files every deploy, so we overwrite it here (before setup runs) with an expanded version.
+- name: Expand the logstash_writer role to permit the beat indices
+  ansible.builtin.copy:
+    dest: "{{ elk_base_dir }}/setup/roles/logstash_writer.json"
+    mode: "0644"
+    content: |
+      {
+        "cluster": ["manage_index_templates", "monitor", "manage_ilm", "read_pipeline"],
+        "indices": [
+          {
+            "names": [
+              "logs-generic-default", "logstash-*", "ecs-logstash-*",
+              "winlogbeat-*", "filebeat-*", "auditbeat-*", "packetbeat-*", "heartbeat-*",
+              "logs-*"
+            ],
+            "privileges": ["write", "create", "create_doc", "create_index", "auto_configure", "manage", "manage_ilm"]
+          },
+          {
+            "names": ["logstash", "ecs-logstash"],
+            "privileges": ["write", "manage"]
+          }
+        ]
+      }
+
+# Route Beats into per-beat indices (winlogbeat-*, filebeat-*, ...) so Elastic's
+# immutable prebuilt detection rules match without any per-rule edits.
+- name: Deploy the Logstash pipeline (per-beat index routing)
+  ansible.builtin.template:
+    src: logstash.conf.j2
+    dest: "{{ elk_base_dir }}/logstash/pipeline/logstash.conf"
+    mode: "0644"
+  register: elk_pipeline
+
+# Kibana refuses to create Alerting/Rules without a saved-objects encryption key.
+# docker-elk ships kibana.yml without one, so set the three xpack keys (>=32 chars).
+- name: Enable Kibana Alerting (encryption keys in kibana.yml)
+  ansible.builtin.blockinfile:
+    path: "{{ elk_base_dir }}/kibana/config/kibana.yml"
+    marker: "# {mark} GAKY alerting encryption keys"
+    block: |
+      xpack.encryptedSavedObjects.encryptionKey: '{{ elk_kibana_encryption_key }}'
+      xpack.security.encryptionKey: '{{ elk_kibana_security_key }}'
+      xpack.reporting.encryptionKey: '{{ elk_kibana_reporting_key }}'
+      # Let webhook connectors reach SOC apps that use self-signed / expired certs
+      # (e.g. DFIR-IRIS on the detect box) — otherwise the connector fails with
+      # CERT_HAS_EXPIRED / self-signed-cert errors and no ticket is created.
+      xpack.actions.ssl.verificationMode: none
+
+- name: Start Elasticsearch first (detached)
+  ansible.builtin.command:
+    cmd: docker compose up -d elasticsearch
+    chdir: "{{ elk_base_dir }}"
+  register: es_up
+  changed_when: "'Started' in es_up.stderr or 'Created' in es_up.stderr or 'Recreated' in es_up.stderr"
+
+- name: Wait for Elasticsearch to answer (auth elastic / lab password)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9200/_cluster/health"
+    url_username: elastic
+    url_password: "{{ elk_password }}"
+    force_basic_auth: true
+    status_code: 200
+  register: es_ready
+  until: es_ready.status == 200 and es_ready.json.status in ['green', 'yellow']
+  retries: 40
+  delay: 15
+
+# Creates the logstash_internal / kibana_system / beats_system users. The setup
+# container is a one-shot; --abort-on-container-exit returns when it exits 0.
+- name: Initialise the stack users (one-shot setup container)
+  ansible.builtin.command:
+    cmd: docker compose up --no-deps --abort-on-container-exit setup
+    chdir: "{{ elk_base_dir }}"
+  register: elk_setup
+  changed_when: true
+
+- name: Start the rest of the stack (logstash + kibana)
+  ansible.builtin.command:
+    cmd: docker compose up -d
+    chdir: "{{ elk_base_dir }}"
+  register: elk_up
+  changed_when: "'Started' in elk_up.stderr or 'Created' in elk_up.stderr or 'Recreated' in elk_up.stderr"
+
+# `up -d` won't restart Logstash when only the bind-mounted pipeline file changed, so on a
+# redeploy to an already-running box the new routing wouldn't take effect. Force it.
+- name: Restart Logstash to apply pipeline/routing changes
+  ansible.builtin.command:
+    cmd: docker compose restart logstash
+    chdir: "{{ elk_base_dir }}"
+  when: elk_pipeline is changed
+  changed_when: true
+
+- name: Wait for Kibana to be available (first boot optimises bundles)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/status"
+    url_username: elastic
+    url_password: "{{ elk_password }}"
+    force_basic_auth: true
+    status_code: 200
+  register: kb_ready
+  until: kb_ready.status == 200
+  retries: 60
+  delay: 15
+
+# Install the official integration packages (ingest pipelines + ECS mappings + index templates)
+# so the standalone Elastic Agent's logs-system.* / logs-windows.* data streams are parsed into
+# the ECS fields the prebuilt detection rules query. POST /api/fleet/epm/packages/<pkg> installs
+# the LATEST version - this is EPM package management, NOT Fleet enrollment / no Fleet Server.
+# Best-effort: if Kibana can't reach the Elastic Package Registry it's skipped (rules still work
+# on index-match, but enrichment-dependent rules won't fire until this succeeds). 409 = already
+# installed. Runs before any agent ships, so the data streams inherit the integration templates.
+# Optional: start a 30-day trial to unlock ML / anomaly detection (basic license has no ML).
+# One-time per cluster; 403 = a trial was already started. Off by default (elk_start_trial_license).
+- name: Start a 30-day trial license (unlocks ML / anomaly detection)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9200/_license/start_trial?acknowledge=true"
+    method: POST
+    url_username: elastic
+    url_password: "{{ elk_password }}"
+    force_basic_auth: true
+    status_code: [200, 403]
+  failed_when: false
+  when: elk_start_trial_license | bool
+
+# Initialise Kibana's package manager (EPM) so package installs work. This does NOT start a
+# Fleet Server, enroll agents, or affect the standalone agents - it just sets up the package
+# manager's own indices/templates. Best-effort.
+- name: Initialise the Kibana package manager (no Fleet Server / no enrolled agents)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/setup"
+    method: POST
+    url_username: elastic
+    url_password: "{{ elk_password }}"
+    force_basic_auth: true
+    headers:
+      kbn-xsrf: "true"
+    status_code: [200]
+    timeout: 600
+  failed_when: false
+  when: elk_install_integrations | bool
+
+- name: Install the official integration packages (parsing for the detection rules)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/epm/packages/{{ item }}"
+    method: POST
+    url_username: elastic
+    url_password: "{{ elk_password }}"
+    force_basic_auth: true
+    headers:
+      kbn-xsrf: "true"
+    body_format: json
+    body:
+      force: true
+    status_code: [200, 409]
+    timeout: 600
+  loop: "{{ elk_integration_packages }}"
+  failed_when: false
+  when: elk_install_integrations | bool
+
+# Sysmon network (EID 3) / DNS-query (EID 22) events are timestamped by Sysmon from a time base
+# captured at SERVICE START, so after any system-clock step they are stamped off (observed +1h)
+# while every other channel is correct — the managed pipeline then copies that bad UtcTime into
+# @timestamp. This @custom pipeline (the integration's supported extension hook) resets @timestamp
+# from the reliable event.created whenever it is >5min ahead, and tags the doc. Upgrade-safe and
+# host-agnostic; fixes the class of bug without touching Sysmon on each box. See deploy-timesync/.
+- name: Install the Sysmon timestamp-correction @custom ingest pipeline
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9200/_ingest/pipeline/logs-windows.sysmon_operational@custom"
+    method: PUT
+    url_username: elastic
+    url_password: "{{ elk_password }}"
+    force_basic_auth: true
+    body_format: json
+    body: "{{ lookup('ansible.builtin.file', role_path ~ '/files/sysmon-ts-fix-pipeline.json') }}"
+    status_code: [200, 201]
+    timeout: 60
+  failed_when: false
+
+# Self-heal the `windows` package "powershell_script_analyzer has not been configured" 500.
+# Cause: a standalone agent shipped windows.powershell* (or system.*) data BEFORE the package
+# installed, so ES auto-created those data streams under the GENERIC logs-*-* template (no custom
+# analyzer). EPM then can't lay the package mapping over them -> 500. Fix: drop the mis-created
+# logs-windows.* / logs-system.* data streams so the package builds its own template first; the
+# agents recreate the streams within ~1 min UNDER that template (now enriched). Idempotent: on a
+# clean install the streams don't exist yet and the retry is a no-op 200/409.
+- name: Re-check the integration packages after install
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/epm/packages/{{ item }}"
+    method: GET
+    url_username: elastic
+    url_password: "{{ elk_password }}"
+    force_basic_auth: true
+    headers:
+      kbn-xsrf: "true"
+    status_code: [200]
+  register: elk_pkg_status
+  loop: "{{ elk_integration_packages }}"
+  failed_when: false
+  when: elk_install_integrations | bool
+
+- name: Clear generic-template data streams + retry any package that failed to install
+  when:
+    - elk_install_integrations | bool
+    - elk_pkg_status.results is defined
+    - elk_pkg_status.results | selectattr('json', 'defined')
+        | selectattr('json.item.status', 'defined')
+        | rejectattr('json.item.status', 'equalto', 'installed') | list | length > 0
+  block:
+    - name: Allow wildcard data-stream deletes (transient)
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:9200/_cluster/settings"
+        method: PUT
+        url_username: elastic
+        url_password: "{{ elk_password }}"
+        force_basic_auth: true
+        body_format: json
+        body: { transient: { "action.destructive_requires_name": false } }
+        status_code: [200]
+      failed_when: false
+
+    - name: Delete the mis-created generic logs-windows.* / logs-system.* data streams
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:9200/_data_stream/{{ item }}"
+        method: DELETE
+        url_username: elastic
+        url_password: "{{ elk_password }}"
+        force_basic_auth: true
+        status_code: [200, 404]
+      loop:
+        - "logs-windows.*"
+        - "logs-system.*"
+      failed_when: false
+
+    - name: Restore wildcard-delete safety
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:9200/_cluster/settings"
+        method: PUT
+        url_username: elastic
+        url_password: "{{ elk_password }}"
+        force_basic_auth: true
+        body_format: json
+        body: { transient: { "action.destructive_requires_name": true } }
+        status_code: [200]
+      failed_when: false
+
+    - name: Re-install the integration packages now the conflicting streams are gone
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:5601/api/fleet/epm/packages/{{ item }}"
+        method: POST
+        url_username: elastic
+        url_password: "{{ elk_password }}"
+        force_basic_auth: true
+        headers:
+          kbn-xsrf: "true"
+        body_format: json
+        body: { force: true }
+        status_code: [200, 409]
+        timeout: 600
+      loop: "{{ elk_integration_packages }}"
+      failed_when: false
+
+# Second self-heal — the NASTY case: a package reports status "installed" but its
+# Elasticsearch INGEST PIPELINES were never actually created (stale/partial EPM state).
+# Symptom: Logstash 400s with `pipeline with id [logs-<pkg>.<ds>-<ver>] does not exist`
+# and every logs-<pkg>.* doc is rejected (so e.g. system.security/syslog/auth never appear).
+# A force-reinstall is a NO-OP for ES assets when Kibana already marks the package installed;
+# only a DELETE + reinstall regenerates the pipelines. Detect per package by checking that at
+# least one logs-<pkg>.* ingest pipeline exists; repair the ones that have none.
+- name: Check each integration package actually has its ingest pipelines
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9200/_ingest/pipeline/logs-{{ item }}.*?filter_path=*.version"
+    method: GET
+    url_username: elastic
+    url_password: "{{ elk_password }}"
+    force_basic_auth: true
+    status_code: [200, 404]
+  register: elk_pkg_pipelines
+  loop: "{{ elk_integration_packages }}"
+  failed_when: false
+  when: elk_install_integrations | bool
+
+- name: Build the repair list (name/version) for packages installed WITHOUT pipelines
+  ansible.builtin.set_fact:
+    elk_pkgs_repair: "{{ (elk_pkgs_repair | default([])) + [ elk_pkg_status.results[idx].item ~ '/' ~ elk_pkg_status.results[idx].json.item.version ] }}"
+  loop: "{{ range(0, elk_integration_packages | length) | list }}"
+  loop_control:
+    loop_var: idx
+  when:
+    - elk_install_integrations | bool
+    - elk_pkg_pipelines.results[idx].json is defined
+    - (elk_pkg_pipelines.results[idx].json | length) == 0
+    - elk_pkg_status.results[idx].json.item.status | default('') == 'installed'
+    - elk_pkg_status.results[idx].json.item.version is defined
+
+- name: Repair — uninstall packages that are missing their pipelines
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/epm/packages/{{ item }}"
+    method: DELETE
+    url_username: elastic
+    url_password: "{{ elk_password }}"
+    force_basic_auth: true
+    headers:
+      kbn-xsrf: "true"
+    body_format: json
+    body: { force: true }
+    status_code: [200, 400, 404]
+    timeout: 600
+  loop: "{{ elk_pkgs_repair | default([]) }}"
+  failed_when: false
+
+- name: Repair — reinstall them (regenerates the missing ingest pipelines)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/epm/packages/{{ item }}"
+    method: POST
+    url_username: elastic
+    url_password: "{{ elk_password }}"
+    force_basic_auth: true
+    headers:
+      kbn-xsrf: "true"
+    body_format: json
+    body: { force: true }
+    status_code: [200, 409]
+    timeout: 600
+  loop: "{{ elk_pkgs_repair | default([]) }}"
+  failed_when: false
+
+# THIRD self-heal — per-DATASET pipelines. The check above only fires when a package has ZERO
+# logs-<pkg>.* pipelines. But EPM can create SOME of a package's dataset pipelines and silently
+# skip others (observed on a real redeploy: `system` had syslog/security/system/application but
+# NOT `auth`; `windows` had sysmon_operational but NOT `powershell`/`powershell_operational`).
+# Those datasets' docs are then rejected at ingest and never appear (so Linux auth events and
+# PowerShell telemetry — both AD-attack-detection inputs — go missing while syslog looks fine).
+# Here we verify each REQUIRED dataset pipeline (elk_required_dataset_pipelines) by name and
+# force-REINSTALL any package missing one. A force POST reinstall regenerates the pipelines even
+# when the package CANNOT be DELETEd (its policies are in use by live agents -> DELETE 400s);
+# that's why this repair is POST-only, unlike the coarse repair above.
+- name: Check each required per-dataset ingest pipeline exists
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9200/_ingest/pipeline/logs-{{ item.0.key }}.{{ item.1 }}-*?filter_path=*.version"
+    method: GET
+    url_username: elastic
+    url_password: "{{ elk_password }}"
+    force_basic_auth: true
+    status_code: [200, 404]
+  register: elk_ds_pipelines
+  loop: "{{ elk_required_dataset_pipelines | dict2items | subelements('value') }}"
+  loop_control:
+    label: "logs-{{ item.0.key }}.{{ item.1 }}"
+  failed_when: false
+  when: elk_install_integrations | bool
+
+- name: Build the per-dataset repair set (package names missing ANY required pipeline)
+  ansible.builtin.set_fact:
+    elk_ds_repair_pkgs: "{{ (elk_ds_repair_pkgs | default([])) + [ item.item.0.key ] }}"
+  loop: "{{ elk_ds_pipelines.results | default([]) }}"
+  loop_control:
+    label: "logs-{{ item.item.0.key }}.{{ item.item.1 }}"
+  when:
+    - elk_install_integrations | bool
+    - (item.json | default({}) | length) == 0
+
+- name: Resolve name/version for the per-dataset repair packages
+  ansible.builtin.set_fact:
+    elk_ds_repair: >-
+      {{ (elk_ds_repair | default([])) +
+         [ item.item ~ '/' ~ item.json.item.version ] }}
+  loop: "{{ elk_pkg_status.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when:
+    - elk_install_integrations | bool
+    - item.item in (elk_ds_repair_pkgs | default([]) | unique)
+    - item.json.item.version is defined
+
+- name: Repair (per-dataset) — force-reinstall packages missing a required pipeline
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/epm/packages/{{ item }}"
+    method: POST
+    url_username: elastic
+    url_password: "{{ elk_password }}"
+    force_basic_auth: true
+    headers:
+      kbn-xsrf: "true"
+    body_format: json
+    body: { force: true }
+    status_code: [200, 409]
+    timeout: 600
+  loop: "{{ elk_ds_repair | default([]) | unique }}"
+  failed_when: false
+
+# FOURTH self-heal — missing `-compatibility` SUB-pipelines. A package's main dataset pipeline
+# can call `logs-<pkg>.<ds>-<ver>-compatibility`, which EPM sometimes fails to create (partial
+# install) -> every doc errors "Pipeline processor configured for non-existent pipeline
+# [...-compatibility]" (observed on network_traffic.flow). The per-dataset check above only
+# verifies the MAIN pipeline (present), so it misses this. Here we check the -compatibility
+# sub-pipeline by name and force-reinstall the owning package when it's missing.
+- name: Check required -compatibility sub-pipelines exist
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9200/_ingest/pipeline/logs-{{ item.0.key }}.{{ item.1 }}-*-compatibility?filter_path=*.version"
+    method: GET
+    url_username: elastic
+    url_password: "{{ elk_password }}"
+    force_basic_auth: true
+    status_code: [200, 404]
+  register: elk_compat_pipelines
+  loop: "{{ elk_compat_pipeline_datasets | dict2items | subelements('value') }}"
+  loop_control:
+    label: "logs-{{ item.0.key }}.{{ item.1 }}-*-compatibility"
+  failed_when: false
+  when: elk_install_integrations | bool
+
+- name: Build the compat repair set (packages missing a -compatibility sub-pipeline)
+  ansible.builtin.set_fact:
+    elk_compat_repair_pkgs: "{{ (elk_compat_repair_pkgs | default([])) + [ item.item.0.key ] }}"
+  loop: "{{ elk_compat_pipelines.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.0.key }}.{{ item.item.1 }}"
+  when:
+    - elk_install_integrations | bool
+    - (item.json | default({}) | length) == 0
+
+- name: Resolve name/version for the compat repair packages
+  ansible.builtin.set_fact:
+    elk_compat_repair: >-
+      {{ (elk_compat_repair | default([])) + [ item.item ~ '/' ~ item.json.item.version ] }}
+  loop: "{{ elk_pkg_status.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when:
+    - elk_install_integrations | bool
+    - item.item in (elk_compat_repair_pkgs | default([]) | unique)
+    - item.json.item.version is defined
+
+- name: Repair (compat) — force-reinstall packages missing a -compatibility sub-pipeline
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/epm/packages/{{ item }}"
+    method: POST
+    url_username: elastic
+    url_password: "{{ elk_password }}"
+    force_basic_auth: true
+    headers:
+      kbn-xsrf: "true"
+    body_format: json
+    body: { force: true }
+    status_code: [200, 409]
+    timeout: 600
+  loop: "{{ elk_compat_repair | default([]) | unique }}"
+  failed_when: false
+
+# Our Beats ship through Logstash into logstash-*; the SIEM/detection rules default to
+# winlogbeat-*/logs-* only. Add logstash-* to the Security default index so NEW rules match.
+- name: Add logstash-* to the Security Solution default index
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/kibana/settings"
+    method: POST
+    url_username: elastic
+    url_password: "{{ elk_password }}"
+    force_basic_auth: true
+    headers:
+      kbn-xsrf: "true"
+    body_format: json
+    body:
+      changes:
+        "securitySolution:defaultIndex":
+          - "apm-*-transaction*"
+          - "auditbeat-*"
+          - "endgame-*"
+          - "filebeat-*"
+          - "logs-*"
+          - "packetbeat-*"
+          - "traces-apm*"
+          - "winlogbeat-*"
+          - "logstash-*"
+    status_code: 200
+  failed_when: false
+
+# ---------------- Detection rules provisioning (best-effort) ----------------
+# A fresh Kibana has NO prebuilt rules installed. Install them, enable the Windows set, and
+# disable the ML "ProblemChild" rules (they need Elastic's Living-off-the-Land ML package +
+# an enrichment pipeline that don't exist here, so they only ever error red). All best-effort
+# (failed_when:false): installing rules needs Kibana to reach the Elastic package registry -
+# if that's blocked, verify post-deploy and re-run this step once network is available.
+- name: Install the Elastic prebuilt detection rules (needs package-registry network access)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/detection_engine/rules/prepackaged"
+    method: PUT
+    url_username: elastic
+    url_password: "{{ elk_password }}"
+    force_basic_auth: true
+    headers:
+      kbn-xsrf: "true"
+    status_code: [200]
+    timeout: 600
+  register: elk_rules_install
+  failed_when: false
+  when: elk_install_prebuilt_rules | bool
+
+- name: Enable the Windows detection rules
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/detection_engine/rules/_bulk_action"
+    method: POST
+    url_username: elastic
+    url_password: "{{ elk_password }}"
+    force_basic_auth: true
+    headers:
+      kbn-xsrf: "true"
+    body_format: json
+    body:
+      query: 'alert.attributes.tags: "OS: Windows"'
+      action: enable
+    status_code: [200]
+    timeout: 600
+  failed_when: false
+  when: elk_enable_windows_rules | bool
+
+- name: Disable the ML ProblemChild rules (no ML model/enrichment here - they only error)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/detection_engine/rules/_bulk_action"
+    method: POST
+    url_username: elastic
+    url_password: "{{ elk_password }}"
+    force_basic_auth: true
+    headers:
+      kbn-xsrf: "true"
+    body_format: json
+    body:
+      query: 'alert.attributes.type: "machine_learning"'
+      action: disable
+    status_code: [200]
+    timeout: 600
+  failed_when: false
+  when: elk_enable_windows_rules | bool
+
+# Import the hand-written GAKY detection rules. The prebuilt-rules API only installs Elastic's
+# immutable content; these custom rules (GAKY threat-intel/C2/DB-exfil/web-attack + the Wazuh
+# severity rules) live only in this NDJSON and would otherwise be lost on every rebuild. The
+# _import endpoint needs multipart/form-data (the uri module can't do a file upload), so use curl.
+- name: Stage the GAKY custom detection rules
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ elk_base_dir }}/{{ item }}"
+    mode: "0644"
+  loop: "{{ elk_custom_rules_files }}"
+  when: elk_import_custom_rules | bool
+
+- name: Import the GAKY custom detection rules (overwrite by rule_id)
+  ansible.builtin.command:
+    cmd: >-
+      curl -s -u elastic:{{ elk_password }} -H "kbn-xsrf: true"
+      -F "file=@{{ elk_base_dir }}/{{ item }}"
+      "http://127.0.0.1:5601/api/detection_engine/rules/_import?overwrite=true&overwrite_exceptions=true"
+  register: elk_custom_rules_import
+  changed_when: "'\"success\":true' in (elk_custom_rules_import.stdout | default(''))"
+  failed_when: false
+  loop: "{{ elk_custom_rules_files }}"
+  when: elk_import_custom_rules | bool
+
+- name: Show the custom-rules import result
+  ansible.builtin.debug:
+    msg: "GAKY custom rules import: {{ elk_custom_rules_import.results | default([]) | map(attribute='stdout') | list }}"
+  when: elk_import_custom_rules | bool
+
+- name: Show where the stack lives
+  ansible.builtin.debug:
+    msg: >-
+      Kibana: http://{{ ansible_host | default(inventory_hostname) }}:5601
+      (login elastic / {{ elk_password }}) . Elasticsearch :9200 . Logstash Beats input :5044.
+
+- name: Set the Belgian keyboard layout
+  ansible.builtin.copy:
+    dest: /etc/default/keyboard
+    content: |
+      XKBMODEL="pc105"
+      XKBLAYOUT="be"
+      XKBVARIANT=""
+      XKBOPTIONS=""
+    mode: "0644"
+
+- name: Apply the keyboard layout (best-effort)
+  ansible.builtin.shell: "setupcon --force 2>/dev/null || true; command -v localectl >/dev/null 2>&1 && localectl set-x11-keymap be 2>/dev/null || true"
+  changed_when: false
+  failed_when: false

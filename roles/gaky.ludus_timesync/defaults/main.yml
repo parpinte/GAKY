@@ -1,0 +1,13 @@
+---
+# gaky.ludus_timesync — defaults
+#
+# IP of the in-range NTP server every Windows box disciplines its clock to. The default is
+# the Ludus router: it is reachable from every VLAN (as the gateway), holds true UTC, and is
+# turned into an NTP server by deploy-timesync/setup-router-ntp.sh. Override per box/range if
+# you serve NTP from somewhere else.
+timesync_ntp_server: "10.12.10.254"
+
+# Allow w32time to STEP a large offset in one go. The stock MaxPos/NegPhaseCorrection caps make
+# w32time REFUSE to correct a big skew (e.g. the ~1h the free-running PDC had drifted) — it would
+# log the error and leave the clock wrong. Raising both caps lets the first resync step the clock.
+timesync_allow_large_step: true

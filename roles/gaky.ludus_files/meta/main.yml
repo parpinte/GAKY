@@ -1,0 +1,23 @@
+---
+galaxy_info:
+  role_name: ludus_files
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Deploys OpenCloud (ownCloud Infinite Scale fork) as the DMZ file share on
+    files.gaky.eu, DELIBERATELY INSECURE: plain HTTP, default admin, demo users,
+    disabled password policy, passwordless public shares. Standalone local IDM,
+    users provisioned from files-users.csv via the LibreGraph API.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - opencloud
+    - fileshare
+    - ludus
+    - vulnerable
+# Uses ansible.builtin + community.general (read_csv). Docker installed via get.docker.com.
+dependencies: []

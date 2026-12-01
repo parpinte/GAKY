@@ -1,0 +1,74 @@
+---
+# =====================================================================================
+# gaky.ludus_ghosts  —  GHOSTS API stack (server)
+# Follows the official quickstart: clone the repo, then `docker compose up -d --build`
+# from src/Ghosts.Api. Five containers: frontend(4200) api(5000) postgres(5432)
+# n8n(5678) grafana(3000). Docs: https://cmu-sei.github.io/GHOSTS/quickstart/
+# =====================================================================================
+
+ghosts_repo: "https://github.com/cmu-sei/GHOSTS.git"
+# Pinned to the EXACT commit the working range was built from (v9.3.0-31-gb771dd96,
+# 2026-08-07) for a byte-faithful rebuild. `master` drifts and has broken builds — do not
+# revert to a moving ref. Change only after verifying the new commit builds the stack.
+ghosts_repo_version: "b771dd964c7722922b57f666ddc27d5c6f290493"
+ghosts_base_dir: "/opt/ghosts"
+ghosts_compose_subdir: "src/Ghosts.Api"
+
+# PostgreSQL password. The compose default AND the API's baked-in connection string are
+# both `Scotty@@1!` — they MUST match or the API fails auth (SqlState 28P01) and every
+# /api call 500s. Do not use the .env.example placeholder.
+ghosts_postgres_password: "Scotty@@1!"
+
+# Host-published ports (from the upstream compose).
+ghosts_api_port: 5000
+ghosts_ui_port: 4200
+ghosts_grafana_port: 3000
+ghosts_n8n_port: 5678
+
+# The docs default CorsPolicy allows only http://localhost:4200, so a browser reaching the
+# UI by IP gets no Access-Control-Allow-Origin header and data pages fail ("status 0").
+# Add this box's IP origin so the UI works over the range network. (Config, not a source
+# patch — set to "" to leave the stock localhost-only policy.)
+ghosts_extra_cors_origin: "http://{{ ansible_default_ipv4.address }}:{{ ghosts_ui_port }}"
+
+# Remove GHOSTS' built-in demo/seed inventory (fake *.atropia.mil machines id a0000001-*
+# and NPCs b0000001-*) after the stack is up, so only real range hosts show.
+ghosts_purge_demo_data: true
+
+# --- n8n content seeding (traffic-generation workflows) ------------------------------------
+# On a fresh deploy the n8n instance comes up EMPTY (workflows/data-tables live only in the
+# container sqlite, which a destroy wipes). Seed the committed exports so the GAKY generators
+# (incl. the active "Timeline v2 (Model A) + comms") come back. Files live in this role's
+# files/. Set false to skip. See backups/redeploy-*/README.md for provenance.
+ghosts_seed_n8n: true
+ghosts_n8n_container: "ghosts-n8n"
+ghosts_n8n_workflows_file: "n8n-workflows.json"     # the published generator (Model D), exported via `n8n export:workflow`
+ghosts_n8n_creds_file: "n8n-creds.json"             # exported via `n8n export:credentials --decrypted`
+ghosts_n8n_data_tables_file: "n8n-data-tables.sql"  # sqlite .dump of data_table* + data_table_user_*
+# Name of the workflow to (re)activate after import (the live, published generator).
+ghosts_n8n_active_workflow: "Timeline v2 (Model D) - causal"
+
+# LLM for the n8n workflows: the openAiApi credential points at an OpenAI-compatible chat
+# endpoint. The endpoint and API key are NOT committed to the repo — supply your own n8n
+# credentials export (n8n-creds.json) and set the key below (or via Ludus/extra-vars); the
+# restore script fills the credential at deploy time. Empty = cred imported non-functional.
+ghosts_n8n_llm_api_key: ""   # set at deploy time; not stored in the repo
+
+# Server-side background flush cadence (seconds). Lower = the API queues/delivers pushed
+# timelines and notifications faster. Stock appsettings default is 10. Set as env on the API
+# container (ASP.NET binds ApplicationSettings__<Key>), so no source patch / no rebuild need.
+ghosts_queue_sync_delay_seconds: 5
+
+# --- NPC roster seeding (so the n8n Timeline workflow has NPCs to drive) ------------------
+# A fresh postgres comes up with NO NPCs, so the custom "Timeline v2 (Model A) + comms"
+# workflow calls /api/npcs/list, gets [], and generates nothing. Recreate the 25 AD-persona
+# NPCs from users.csv (rich + photo-bearing via /api/npcs/generateone), then project the
+# social-graph connection weights. Idempotent: skipped when /api/npcs/list already returns a
+# roster. Best-effort — a seeding hiccup must not fail the deploy. Files live in this role's
+# files/. NOTE: import-ad-npcs.py hard-codes a stale old-range default API; the role ALWAYS
+# passes GHOSTS_API=http://127.0.0.1:<port> so it targets the local box.
+gaky_seed_npcs: true
+gaky_npc_import_script: "import-ad-npcs.py"
+gaky_npc_users_csv: "users.csv"
+gaky_npc_seed_file: "npc-seed.json"            # staged for reference/backup (script reads the CSV)
+gaky_npc_social_graph_sql: "ghosts_social_graph.sql"

@@ -1,0 +1,57 @@
+---
+# gaky.ludus_autologon — durable fix for the "users are not automatically logged in" bug.
+#
+# The badsectorlabs `ludus_ad_misconfigs` role (ludus_autologon_enabled/user/domain) writes
+# AutoAdminLogon=1 + DefaultUserName + DefaultDomainName for the GHOSTS persona but does NOT
+# write DefaultPassword. Without it Windows autologon cannot complete, so the console stays on
+# the Ludus `gaky_user` provisioning session and the persona never logs in — which also means
+# GHOSTS GUI handlers (browser/Office) have no interactive session to run in.
+#
+# This role writes the missing DefaultPassword (and re-asserts user/domain/AutoAdminLogon) and
+# reboots ONCE so the persona logs in on the console. Wire it as the LAST role on each Windows
+# workstation (after ludus_ad_misconfigs) with the persona's AD creds:
+#   - gaky.ludus_autologon  (role_vars: gaky_autologon_user / _domain / _password)
+# Idempotent: the reboot fires only when an autologon value actually changed, so re-runs that
+# find the persona already configured are a no-op (no reboot loop).
+
+- name: Fail fast if no persona password was provided
+  ansible.builtin.assert:
+    that:
+      - gaky_autologon_user | length > 0
+      - gaky_autologon_password | length > 0
+    fail_msg: >-
+      gaky.ludus_autologon needs gaky_autologon_user and gaky_autologon_password
+      (the persona's AD username + password, same values given to ludus_ad_misconfigs).
+
+- name: Write Winlogon autologon values (incl. the DefaultPassword badsectorlabs omits)
+  ansible.windows.win_regedit:
+    path: 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+    name: "{{ item.name }}"
+    data: "{{ item.data }}"
+    type: string
+  loop:
+    - { name: "AutoAdminLogon",    data: "1" }
+    - { name: "DefaultDomainName", data: "{{ gaky_autologon_domain }}" }
+    - { name: "DefaultUserName",   data: "{{ gaky_autologon_user }}" }
+    - { name: "DefaultPassword",   data: "{{ gaky_autologon_password }}" }
+  no_log: true
+  register: gaky_autologon_reg
+
+# Make Winlogon WAIT for the network + a reachable DC before applying autologon. Without this,
+# on a COLD boot the workstation runs autologon asynchronously before the DC's AD is reachable
+# -> the domain autologon fails with "domain not available" and drops to the logon screen (the
+# r.beckers/exec01 symptom). SyncForegroundPolicy=1 forces synchronous foreground policy so the
+# persona logs in reliably once the DCs are up. (Same fix workday.ps1 applies, but that only runs
+# under the opt-in workday sim.)
+- name: Force synchronous foreground policy so autologon waits for the DC (fixes "domain not available")
+  ansible.windows.win_regedit:
+    path: 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+    name: SyncForegroundPolicy
+    data: 1
+    type: dword
+  register: gaky_autologon_sfp
+
+- name: Reboot so the persona autologs in on the console (only when autologon changed)
+  ansible.windows.win_reboot:
+    reboot_timeout: 600
+  when: gaky_autologon_reg is changed or gaky_autologon_sfp is changed

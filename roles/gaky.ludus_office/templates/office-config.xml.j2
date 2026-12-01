@@ -1,0 +1,13 @@
+<Configuration>
+  <Add OfficeClientEdition="64" Channel="{{ office_channel }}">
+    <Product ID="{{ office_product_id }}"{% if office_mak_key | length > 0 %} PIDKEY="{{ office_mak_key }}"{% endif %}>
+      <Language ID="{{ office_language }}" />
+    </Product>
+  </Add>
+  <Property Name="AUTOACTIVATE" Value="{{ '1' if office_mak_key | length > 0 else '0' }}" />
+  <Property Name="FORCEAPPSHUTDOWN" Value="TRUE" />
+  <Property Name="SharedComputerLicensing" Value="0" />
+  <Display Level="None" AcceptEULA="TRUE" />
+  <Logging Level="Standard" Path="C:\Windows\Temp" />
+  <RemoveMSI />
+</Configuration>

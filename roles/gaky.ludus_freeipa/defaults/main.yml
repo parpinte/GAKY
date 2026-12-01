@@ -1,0 +1,33 @@
+---
+# ===== FreeIPA server (Linux identity realm for the GAKY range) =====
+# Realm MUST differ from the AD domain (gaky.lab) for a future AD trust; a
+# sub-namespace keeps it clearly "part of GAKY" while staying distinct.
+ipa_realm:  "IPA.GAKY.LAB"
+ipa_domain: "ipa.gaky.lab"
+
+# The server's own FQDN + IP. ip_last_octet in range-config must agree with this.
+ipa_hostname: "bru-ipa01.ipa.gaky.lab"
+ipa_ip: "10.12.12.11"
+
+# Passwords (LAB values — change for anything beyond a throwaway range).
+ipa_admin_password: "GakyIPAadmin#2026"     # IPA admin (kadmin/admin)
+ipa_dm_password:    "GakyIPAdirmgr#2026"    # Directory Manager (389-ds)
+
+# Integrated DNS. Forwarders empty -> installed with --no-forwarders (fully
+# self-contained; fine for an isolated smoke test). For the AD trust later,
+# set this to the GAKY DC so ipa can resolve gaky.lab: ["10.12.10.11"].
+ipa_setup_dns: true
+ipa_dns_forwarders: []
+
+# A demo POSIX user so you can prove login/HBAC/sudo without AD.
+ipa_demo_user:
+  login: "l.linux"
+  first: "Leo"
+  last:  "Linux"
+  password: "Passw0rd!Demo1"
+
+# ---- AD trust (PHASE 2 — leave false until gaky.lab is up & DNS delegated) ----
+ipa_configure_ad_trust: false
+ipa_ad_domain: "gaky.lab"
+ipa_ad_admin: "GAKY\\Administrator"
+ipa_ad_admin_password: "changeme"

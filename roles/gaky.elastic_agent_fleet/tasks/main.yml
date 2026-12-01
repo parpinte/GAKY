@@ -1,0 +1,47 @@
+---
+# One role, two OS paths. The enrollment token is fetched once here (from the control
+# node, which can reach Kibana on the range network) and passed to the OS task file.
+
+- name: Choose the Fleet agent policy for this host's OS
+  ansible.builtin.set_fact:
+    fleet_effective_policy_id: "{{ fleet_agent_policy_id if (fleet_agent_policy_id | length > 0) else (fleet_agent_policy_windows if ansible_os_family == 'Windows' else fleet_agent_policy_linux) }}"
+
+# WAIT for Fleet/Kibana to be up AND the policy's token to exist before enrolling. Without
+# this, an endpoint whose agent role runs before gaky.ludus_elk/gaky.ludus_fleet finished
+# bringing the stack up fails the fetch (Connection refused / no token) and ABORTS the whole
+# deploy — the recurring "Fleet-ordering" break that forced a manual ELK-first deploy. Retrying
+# here makes the endpoints simply wait for Fleet instead.
+- name: Fetch this policy's enrollment token from Kibana (via the control node; wait for Fleet)
+  ansible.builtin.uri:
+    url: '{{ fleet_kibana_url }}/api/fleet/enrollment_api_keys?kuery=policy_id:"{{ fleet_effective_policy_id }}"&perPage=100'
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    status_code: [200]
+  delegate_to: localhost
+  become: false
+  register: fleet_enroll_lookup
+  until: >
+    (fleet_enroll_lookup.status | default(0)) == 200 and
+    (fleet_enroll_lookup.json.get('items', fleet_enroll_lookup.json.get('list', [])) | selectattr('active', 'equalto', true) | list | length > 0)
+  retries: 40
+  delay: 20
+  failed_when: false
+
+- name: Extract the active enrollment token
+  ansible.builtin.set_fact:
+    fleet_enrollment_token: "{{ (fleet_enroll_lookup.json.get('items', fleet_enroll_lookup.json.get('list', [])) | selectattr('active', 'equalto', true) | map(attribute='api_key') | list | first) | default('') }}"
+
+- name: Fail if no enrollment token was found
+  ansible.builtin.assert:
+    that: fleet_enrollment_token | length > 0
+    fail_msg: "No active enrollment token for policy '{{ fleet_effective_policy_id }}' at {{ fleet_kibana_url }}. Is gaky.ludus_fleet deployed?"
+
+- name: Dispatch to the Windows enrollment tasks
+  ansible.builtin.include_tasks: windows.yml
+  when: ansible_os_family == "Windows"
+
+- name: Dispatch to the Linux enrollment tasks
+  ansible.builtin.include_tasks: linux.yml
+  when: ansible_os_family != "Windows"

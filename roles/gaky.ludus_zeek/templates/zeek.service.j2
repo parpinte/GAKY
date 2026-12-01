@@ -1,0 +1,15 @@
+[Unit]
+Description=Zeek NSM (zeekctl deploy)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=forking
+ExecStart={{ zeek_prefix }}/bin/zeekctl deploy
+ExecStop={{ zeek_prefix }}/bin/zeekctl stop
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,26 @@
+first_name,last_name,sam,upn,department,ou_dn,title,password,pw_strength,global_group,extra_groups,enabled,description
+Karim,Bouazizi,kbouazizi,kbouazizi@gaky.lab,IT,"OU=IT,OU=Departments,OU=GAKY,DC=gaky,DC=lab",IT Manager,Jq4$Rm8_Lp2v,strong,GG_IT,,true,IT Manager
+Sophie,Nguyen,snguyen,snguyen@gaky.lab,IT,"OU=IT,OU=Departments,OU=GAKY,DC=gaky,DC=lab",Systems Administrator,Tz9!Wb3xKe6r,strong,GG_IT,,true,Systems Administrator
+Marcus,Webb,mwebb,mwebb@gaky.lab,IT,"OU=IT,OU=Departments,OU=GAKY,DC=gaky,DC=lab",Network Administrator,Vn2#Hs7qUa4m,strong,GG_IT,,true,Network Administrator
+Leila,Haddad,lhaddad,lhaddad@gaky.lab,Helpdesk,"OU=Helpdesk,OU=Departments,OU=GAKY,DC=gaky,DC=lab",Helpdesk Lead,Gk8&Pd5zTr1w,strong,GG_Helpdesk,Domain Admins,true,Helpdesk Lead - Domain Admin
+Tomas,Rivera,trivera,trivera@gaky.lab,Helpdesk,"OU=Helpdesk,OU=Departments,OU=GAKY,DC=gaky,DC=lab",Helpdesk Technician,Bf3$Nc9yLm7k,strong,GG_Helpdesk,GG_WorkstationAdmins,true,Helpdesk Technician - workstation admin
+Amira,Trabelsi,atrabelsi,atrabelsi@gaky.lab,HR,"OU=HR,OU=Departments,OU=GAKY,DC=gaky,DC=lab",HR Director,Hd6!Rq2vXo8p,strong,GG_HR,,true,HR Director
+Hannah,Fischer,hfischer,hfischer@gaky.lab,HR,"OU=HR,OU=Departments,OU=GAKY,DC=gaky,DC=lab",HR Specialist,Summer2026,weak,GG_HR,,true,HR Specialist
+Youssef,Gharbi,ygharbi,ygharbi@gaky.lab,HR,"OU=HR,OU=Departments,OU=GAKY,DC=gaky,DC=lab",Recruiter,Wm4#Kt7bYs2n,strong,GG_HR,,true,Recruiter
+Grace,OConnor,goconnor,goconnor@gaky.lab,HR,"OU=HR,OU=Departments,OU=GAKY,DC=gaky,DC=lab",HR Coordinator,Zp9$Lc3xRj6d,strong,GG_HR,,true,HR Coordinator
+Fatima,Zahra,fzahra,fzahra@gaky.lab,HR,"OU=HR,OU=Departments,OU=GAKY,DC=gaky,DC=lab",Payroll Specialist,Qs2!Vb8mHn5t,strong,GG_HR,,true,Payroll Specialist
+Daniel,Kim,dkim,dkim@gaky.lab,Finance,"OU=Finance,OU=Departments,OU=GAKY,DC=gaky,DC=lab",CFO,Rk7&Wd4zPl9c,strong,GG_Finance,,true,Chief Financial Officer
+Nadia,Ben Salah,nbensalah,nbensalah@gaky.lab,Finance,"OU=Finance,OU=Departments,OU=GAKY,DC=gaky,DC=lab",Accountant,Password1,weak,GG_Finance,,true,Accountant
+Robert,Klein,rklein,rklein@gaky.lab,Finance,"OU=Finance,OU=Departments,OU=GAKY,DC=gaky,DC=lab",Financial Analyst,Xn3$Tq6vKm8b,strong,GG_Finance,,true,Financial Analyst
+Mei,Chen,mchen,mchen@gaky.lab,Finance,"OU=Finance,OU=Departments,OU=GAKY,DC=gaky,DC=lab",Accounts Payable Clerk,Lp5!Rc9yWs2d,strong,GG_Finance,,true,Accounts Payable Clerk
+Omar,Chaabane,ochaabane,ochaabane@gaky.lab,Finance,"OU=Finance,OU=Departments,OU=GAKY,DC=gaky,DC=lab",Accounts Receivable Clerk,Hb8#Nk4xVt6m,strong,GG_Finance,,true,Accounts Receivable Clerk
+Alex,Petrov,apetrov,apetrov@gaky.lab,Dev,"OU=Dev,OU=Departments,OU=GAKY,DC=gaky,DC=lab",Lead Developer,Vd2&Rq7zLp9c,strong,GG_Dev,,true,Lead Developer
+Priya,Sharma,psharma,psharma@gaky.lab,Dev,"OU=Dev,OU=Departments,OU=GAKY,DC=gaky,DC=lab",Backend Developer,Tm6!Wb3xKn8r,strong,GG_Dev,,true,Backend Developer
+Lucas,Moreau,lmoreau,lmoreau@gaky.lab,Dev,"OU=Dev,OU=Departments,OU=GAKY,DC=gaky,DC=lab",Frontend Developer,gaky123,weak,GG_Dev,,true,Frontend Developer
+Ines,Kacem,ikacem,ikacem@gaky.lab,Dev,"OU=Dev,OU=Departments,OU=GAKY,DC=gaky,DC=lab",DevOps Engineer,Zk9$Ht4vRm2p,strong,GG_Dev,,true,DevOps Engineer
+Jonas,Berg,jberg,jberg@gaky.lab,Dev,"OU=Dev,OU=Departments,OU=GAKY,DC=gaky,DC=lab",QA Engineer,Qn5#Lc8yWt6b,strong,GG_Dev,,true,QA Engineer
+David,Cohen,dcohen,dcohen@gaky.lab,SOC,"OU=SOC,OU=Departments,OU=GAKY,DC=gaky,DC=lab",SOC Analyst,Rp3!Vd7xKm9c,strong,GG_SOC,,true,SOC Analyst
+Rania,Mansour,rmansour,rmansour@gaky.lab,SOC,"OU=SOC,OU=Departments,OU=GAKY,DC=gaky,DC=lab",SOC Analyst,Welcome1,weak,GG_SOC,,true,SOC Analyst
+Kevin,Wright,kwright,kwright@gaky.lab,SOC,"OU=SOC,OU=Departments,OU=GAKY,DC=gaky,DC=lab",Threat Hunter,Hn6&Tq2zLp8b,strong,GG_SOC,,true,Threat Hunter
+Isabella,Rossi,irossi,irossi@gaky.lab,Management,"OU=Management,OU=Departments,OU=GAKY,DC=gaky,DC=lab",CEO,P@ssw0rd,weak,GG_Mgmt,,true,Chief Executive Officer
+Ahmed,Belhaj,abelhaj,abelhaj@gaky.lab,Management,"OU=Management,OU=Departments,OU=GAKY,DC=gaky,DC=lab",Operations Director,Wk4$Rc9yNm6t,strong,GG_Mgmt,,true,Operations Director

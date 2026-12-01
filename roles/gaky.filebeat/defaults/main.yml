@@ -1,0 +1,48 @@
+---
+# ===================== Global knobs (override in range-config role_vars) =====================
+beats_version: "8.15.3"                       # aligned to ELK 8.x
+beats_logstash_host: "10.12.40.16:5044"       # the ELK box's Logstash Beats input
+scenario_id: "baseline"                       # label stamped on every event
+log_profile: "linux_server"                   # which profile below to apply (set per VM)
+
+# Elasticsearch, used ONLY to load the Filebeat index template + module ingest pipelines
+# (Filebeat ships via Logstash, which doesn't install them - see the setup task).
+beats_es_host: "10.12.40.16:9200"
+beats_es_user: "elastic"
+beats_es_password: "changeme"
+filebeat_install_pipelines: true
+
+# ===================== Inputs collected on EVERY Linux box =====================
+filebeat_base_inputs:
+  - { source: "syslog", paths: ["/var/log/syslog"] }
+  - { source: "auth",   paths: ["/var/log/auth.log"] }
+
+# ===================== Profile dictionary =====================
+# Add a new profile = add ONE entry here. The template loops base + profile inputs.
+filebeat_profiles:
+
+  dns_server:
+    ensure_bind_logging: true
+    inputs:
+      - { source: "bind_query", paths: ["/var/log/named/query.log"] }
+
+  mail_server:
+    # docker-mailserver (Postfix/Dovecot) logs live in the container's json log.
+    inputs:
+      - { source: "mail_container", paths: ["/var/lib/docker/containers/*/*-json.log"] }
+
+  file_server:
+    # OpenCloud runs in Docker; collect the container json log.
+    inputs:
+      - { source: "opencloud_container", paths: ["/var/lib/docker/containers/*/*-json.log"] }
+
+  nids:                    # Suricata IDS: parse eve.json (NDJSON) into structured fields
+    inputs:
+      - { source: "suricata_eve", paths: ["/var/log/suricata/eve.json"], ndjson: true }
+
+  linux_server:            # base inputs only (dev / SOC servers with no app logs)
+    inputs: []
+
+# ===================== BIND query logging (dns_server profile) =====================
+filebeat_bind_log_dir: /var/log/named
+filebeat_bind_query_log: /var/log/named/query.log

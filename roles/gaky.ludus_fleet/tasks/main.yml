@@ -1,0 +1,738 @@
+---
+# Runs on the ELK box AFTER gaky.ludus_elk. Stands up a Fleet Server container next to
+# docker-elk and configures Fleet ENTIRELY VIA THE KIBANA API (default ES output, Fleet
+# Server host, agent policies + system/windows integrations). Endpoints then enroll
+# Fleet-managed agents that ship ES-DIRECT. Lab posture: HTTP/insecure throughout.
+#
+# Deliberately NOT using kibana.yml xpack.fleet preconfiguration: a single invalid key
+# there makes Kibana fail to boot (connection refused), which is undebuggable without
+# box access. Every step below is an API call — failures are visible in `ludus range
+# logs` and can never stop Kibana from starting.
+
+# ---- Recovery: drop any earlier preconfig block a previous version wrote ----
+- name: Remove any earlier kibana.yml Fleet preconfig block (recovery)
+  ansible.builtin.blockinfile:
+    path: "{{ fleet_base_dir }}/kibana/config/kibana.yml"
+    marker: "# {mark} GAKY fleet preconfig"
+    state: absent
+  register: kb_preconfig_removed
+
+- name: Restart Kibana if a bad preconfig block was removed
+  ansible.builtin.command:
+    cmd: docker compose restart kibana
+    chdir: "{{ fleet_base_dir }}"
+  when: kb_preconfig_removed is changed
+  changed_when: true
+
+- name: Wait for Kibana to be available
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/status"
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    status_code: 200
+  register: kb
+  until: kb.status == 200
+  retries: 60
+  delay: 15
+
+- name: Initialise Fleet
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/setup"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    status_code: [200]
+    timeout: 600
+
+# ---- Integration packages (assets) ----
+- name: Install the Fleet packages (assets/pipelines)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/epm/packages/{{ item }}"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body: { force: true }
+    status_code: [200, 409]
+    timeout: 600
+  loop: [fleet_server, system, windows, suricata, zeek, log, network_traffic, docker, nginx, microsoft_sqlserver, endpoint]
+  failed_when: false
+
+- name: Read the installed package versions
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/epm/packages/{{ item }}"
+    method: GET
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    status_code: [200]
+  register: fleet_pkg_info
+  loop: [fleet_server, system, windows, suricata, zeek, log, network_traffic, docker, nginx, microsoft_sqlserver, endpoint]
+
+- name: Build the package→version map
+  ansible.builtin.set_fact:
+    fleet_pkg_ver: "{{ (fleet_pkg_ver | default({})) | combine({ item.item: item.json.item.version }) }}"
+  loop: "{{ fleet_pkg_info.results }}"
+  loop_control:
+    label: "{{ item.item }}={{ item.json.item.version }}"
+
+# ---- Default ES output: docker-elk PRECONFIGURES fleet-default-output in kibana.yml
+#      pointing at the docker-internal name http://elasticsearch:9200, which endpoints on
+#      other VLANs cannot resolve — and preconfigured outputs are LOCKED from API edits
+#      ("hosts cannot be updated outside of kibana config file"). So rewrite it in
+#      kibana.yml to the reachable box IP. The `hosts:` key (optionally a `- ` list item)
+#      is targeted precisely so Kibana's own dotted `elasticsearch.hosts:` is untouched. ----
+- name: Show the current Fleet/host lines in kibana.yml (diagnostic)
+  ansible.builtin.command: "grep -nE 'fleet|elasticsearch:9200|hosts' {{ fleet_base_dir }}/kibana/config/kibana.yml"
+  register: kb_fleet_lines
+  changed_when: false
+  failed_when: false
+
+- name: Diagnostic — kibana.yml fleet/host lines
+  ansible.builtin.debug:
+    var: kb_fleet_lines.stdout_lines
+
+- name: Point the Fleet default output at the reachable box IP (inline hosts form)
+  ansible.builtin.replace:
+    path: "{{ fleet_base_dir }}/kibana/config/kibana.yml"
+    regexp: '(?m)^(\s*(?:-\s*)?hosts:\s*\[?\s*["'']?)http://elasticsearch:9200(["'']?\s*\]?\s*)$'
+    replace: '\g<1>http://{{ fleet_server_host_ip }}:9200\g<2>'
+  register: kb_out_fix
+
+# docker-elk ALSO preconfigures xpack.fleet.agents.fleet_server.hosts to the docker-internal
+# name http://fleet-server:8220 — which enrolled endpoints on other VLANs cannot resolve
+# ("lookup fleet-server ... no such host"), so they check in with an error and never ship.
+# That exact string only appears on this line, so a literal replace is safe.
+- name: Point the Fleet Server host at the reachable box IP
+  ansible.builtin.replace:
+    path: "{{ fleet_base_dir }}/kibana/config/kibana.yml"
+    regexp: 'http://fleet-server:8220'
+    replace: 'http://{{ fleet_server_host_ip }}:8220'
+  register: kb_fs_fix
+
+- name: Restart Kibana if the Fleet output or Fleet Server host changed
+  ansible.builtin.command:
+    cmd: docker compose restart kibana
+    chdir: "{{ fleet_base_dir }}"
+  when: kb_out_fix is changed or kb_fs_fix is changed
+  changed_when: true
+
+- name: Wait for Kibana after the output fix
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/status"
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    status_code: 200
+  register: kb3
+  until: kb3.status == 200
+  retries: 40
+  delay: 15
+
+# ---- Fleet Server host (what agents enroll against) ----
+- name: Register the Fleet Server host
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/fleet_server_hosts"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body:
+      id: gaky-fleet
+      name: default
+      host_urls: ["{{ fleet_server_url }}"]
+      is_default: true
+    status_code: [200, 409]
+  failed_when: false
+
+# ---- Agent policies ----
+- name: Create the Fleet Server policy (has_fleet_server)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/agent_policies?sys_monitoring=true"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body:
+      id: fleet-server-policy
+      name: "Fleet Server Policy"
+      namespace: default
+      monitoring_enabled: [logs, metrics]
+      has_fleet_server: true
+    status_code: [200, 409]
+  failed_when: false
+
+- name: Create the endpoint agent policies
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/agent_policies"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body:
+      id: "{{ item.id }}"
+      name: "{{ item.name }}"
+      namespace: default
+      monitoring_enabled: [logs, metrics]
+    status_code: [200, 409]
+  loop: "{{ fleet_policies }}"
+  failed_when: false
+
+- name: Label each endpoint policy (log_profile + scenario_id) — best-effort
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/agent_policies/{{ item.id }}"
+    method: PUT
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body:
+      name: "{{ item.name }}"
+      namespace: default
+      monitoring_enabled: [logs, metrics]
+      global_data_tags:
+        - { name: log_profile, value: "{{ item.log_profile }}" }
+        - { name: scenario_id, value: "{{ fleet_scenario_id }}" }
+    status_code: [200]
+  loop: "{{ fleet_policies }}"
+  failed_when: false
+
+# ---- Integrations on each policy (simplified package-policy API: omit/limit inputs,
+#      Fleet fills the rest with the package defaults) ----
+- name: Add the system integration to the Linux policy (auth + syslog)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/package_policies"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body:
+      name: system-gaky-linux
+      namespace: default
+      policy_id: gaky-linux
+      package: { name: system, version: "{{ fleet_pkg_ver.system }}" }
+      inputs:
+        "system-logfile": { enabled: true }
+        "system-winlog": { enabled: false }
+        "system-system/metrics": { enabled: true }
+    status_code: [200, 409, 400]
+  failed_when: false
+
+- name: Add the system integration to the Windows policy (Security/App/System event logs)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/package_policies"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body:
+      name: system-gaky-windows
+      namespace: default
+      policy_id: gaky-windows
+      package: { name: system, version: "{{ fleet_pkg_ver.system }}" }
+      inputs:
+        "system-winlog": { enabled: true }
+        "system-logfile": { enabled: false }
+        "system-system/metrics": { enabled: true }
+    status_code: [200, 409, 400]
+  failed_when: false
+
+- name: Add the windows integration to the Windows policy (Sysmon + PowerShell + forwarded)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/package_policies"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body:
+      name: windows-gaky-windows
+      namespace: default
+      policy_id: gaky-windows
+      package: { name: windows, version: "{{ fleet_pkg_ver.windows }}" }
+    status_code: [200, 409, 400]
+  failed_when: false
+
+# ---- SOC sensor policy: Suricata (eve.json) + Zeek logs → ELK ----
+- name: Create the SOC sensor agent policy
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/agent_policies"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body:
+      id: gaky-sensor
+      name: "GAKY - SOC Sensor (Suricata + Zeek)"
+      namespace: default
+      monitoring_enabled: [logs, metrics]
+    status_code: [200, 409]
+  failed_when: false
+
+- name: Add the Suricata integration to the sensor policy (reads /var/log/suricata/eve.json)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/package_policies"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body:
+      name: suricata-gaky-sensor
+      namespace: default
+      policy_id: gaky-sensor
+      package: { name: suricata, version: "{{ fleet_pkg_ver.suricata }}" }
+    status_code: [200, 409, 400]
+  failed_when: false
+
+- name: Add the Zeek integration to the sensor policy (reads /opt/zeek/logs/current)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/package_policies"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body:
+      name: zeek-gaky-sensor
+      namespace: default
+      policy_id: gaky-sensor
+      package: { name: zeek, version: "{{ fleet_pkg_ver.zeek }}" }
+    status_code: [200, 409, 400]
+  failed_when: false
+
+# ---- DMZ services policy: the 5 DMZ boxes (dns/mail/vpn/web/files) enroll here
+#      (fleet_agent_policy_id: gaky-dmz in range-config). Adds wire-level packet capture
+#      (HTTP/DNS/TLS/flows), container logs, and nginx access logs on top of system. ----
+- name: Create the DMZ Services agent policy
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/agent_policies"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body:
+      id: gaky-dmz
+      name: "GAKY - DMZ Services"
+      namespace: default
+      monitoring_enabled: [logs, metrics]
+    status_code: [200, 409]
+  failed_when: false
+
+- name: Add DMZ integrations (system + packet capture + docker logs + nginx)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/package_policies"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body: "{{ item }}"
+    status_code: [200, 409, 400]
+  failed_when: false
+  loop:
+    - { name: system-dmz,          namespace: default, policy_id: gaky-dmz, package: { name: system,          version: "{{ fleet_pkg_ver.system }}" } }
+    - { name: network_traffic-dmz, namespace: default, policy_id: gaky-dmz, package: { name: network_traffic, version: "{{ fleet_pkg_ver.network_traffic }}" } }
+    - { name: nginx-dmz,           namespace: default, policy_id: gaky-dmz, package: { name: nginx,           version: "{{ fleet_pkg_ver.nginx }}" } }
+  loop_control:
+    label: "{{ item.name }}"
+
+# docker-dmz is added SEPARATELY with explicit inputs: the gaky-dmz policy also covers dns + vpn,
+# which run NO Docker, so the docker/metrics input (unix:///var/run/docker.sock) spams
+# 'cannot connect to the docker daemon' on those boxes. Keep only the container-log filestream;
+# disable metrics explicitly (omitting != disabling — the simplified API fills it from the
+# package default, which is enabled).
+- name: Add the docker integration to the DMZ policy (container logs only, metrics OFF)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/package_policies"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body:
+      name: docker-dmz
+      namespace: default
+      policy_id: gaky-dmz
+      package: { name: docker, version: "{{ fleet_pkg_ver.docker }}" }
+      inputs:
+        "docker-filestream":
+          enabled: true
+        "docker-docker/metrics":
+          enabled: false
+    status_code: [200, 409, 400]
+  failed_when: false
+
+# ---- GAKY web app: ship the self-labelling JSON access log (/opt/gaky/logs/gaky_access.log)
+#      as dataset web.gaky_access. The app has no official integration, so edge-parse the ndjson
+#      (json.keys_under_root) -> gaky_endpoint_id / gaky_vuln_class / status / body / src_ip / path
+#      land at the doc ROOT, where the demo detection rules (gaky-atk-01..05, gaky-ben-01/02) match.
+#      GOTCHA: the "log" package uses the classic logfile input, whose JSON parsing is the json.*
+#      keys — NOT the filestream "parsers: - ndjson:" syntax (the logfile input silently ignores
+#      that, leaving the whole JSON object stuck unparsed in `message`). This is a fresh dynamic
+#      dataset (no package template), so it needs no ingest-pipeline self-heal (unlike wazuh.alerts).
+#      Do NOT set json.overwrite_keys: the app's @timestamp has no timezone ("2026-11-23T11:25:08"),
+#      which filebeat can't parse to overwrite the event @timestamp -> "@timestamp not overwritten"
+#      error on EVERY record. Omitting it keeps filebeat's ingest-time @timestamp (fields still land
+#      at root via keys_under_root) and the error disappears.
+- name: Ship the GAKY web access log to ELK (custom log integration → web.gaky_access)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/package_policies"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body:
+      name: web-gaky-access-dmz
+      namespace: default
+      policy_id: gaky-dmz
+      package: { name: log, version: "{{ fleet_pkg_ver.log }}" }
+      inputs:
+        "logs-logfile":
+          enabled: true
+          streams:
+            "log.logs":
+              enabled: true
+              vars:
+                paths: ["/opt/gaky/logs/gaky_access.log"]
+                "data_stream.dataset": web.gaky_access
+                custom: |
+                  json.keys_under_root: true
+                  json.add_error_key: true
+    status_code: [200, 409, 400]
+  failed_when: false
+
+# ---- MSSQL: the two DB servers (mfg-mes01, mob-erp01) run MSSQL. Add the SQL error-log
+#      + audit(winlog) inputs to the Windows policy; the log path only exists on the SQL
+#      boxes, so the other Windows endpoints harmlessly collect nothing.
+#      The sql/metrics input MUST be explicitly disabled: the simplified package-policy API
+#      fills omitted inputs from package defaults, and microsoft_sqlserver defaults sql/metrics
+#      to ENABLED with placeholder creds (domain\username/verysecurepassword) -> every Windows
+#      agent logs 'sqlserver://domain\username:... invalid userinfo'. Omitting != disabling. ----
+- name: Add the MSSQL integration (error log + audit; metrics explicitly OFF) to the Windows policy
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/package_policies"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body:
+      name: microsoft_sqlserver-db
+      namespace: default
+      policy_id: gaky-windows
+      package: { name: microsoft_sqlserver, version: "{{ fleet_pkg_ver.microsoft_sqlserver }}" }
+      inputs:
+        "audit_logs-logfile":
+          enabled: true
+          streams:
+            "microsoft_sqlserver.log":
+              enabled: true
+              vars: { paths: ['C:\Program Files\Microsoft SQL Server\MSSQL*\MSSQL\Log\ERRORLOG*'] }
+        "audit_logs-winlog":
+          enabled: true
+          streams:
+            "microsoft_sqlserver.audit": { enabled: true }
+        "audit_logs-sql/metrics":
+          enabled: false
+    status_code: [200, 409, 400]
+  failed_when: false
+
+# ---- Elastic Defend (EDR) on gaky-windows, ALL PROTECTIONS OFF (telemetry only). Was
+#      hand-added on the live range and no role installed it -> a redeploy would omit it.
+#      Idempotent: skip if an 'elastic-defend' package policy already exists. ----
+- name: Check whether the Elastic Defend policy already exists
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/package_policies?perPage=200"
+    method: GET
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    status_code: [200]
+  register: fleet_existing_pp
+  when: fleet_enable_elastic_defend | bool
+  failed_when: false
+
+- name: Add Elastic Defend (endpoint) to the Windows policy — protections OFF
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/package_policies"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body: "{{ lookup('template', 'elastic-defend-policy.json.j2') }}"
+    status_code: [200, 409, 400]
+  failed_when: false
+  when:
+    - fleet_enable_elastic_defend | bool
+    - fleet_pkg_ver.endpoint is defined
+    - "'elastic-defend' not in (fleet_existing_pp.json['items'] | default([]) | map(attribute='name') | list)"
+
+# ---- Wazuh alerts → ELK: the Wazuh box runs an Elastic Agent on this policy that
+#      ships /var/ossec/logs/alerts/alerts.json as dataset wazuh.alerts, so Wazuh's
+#      detections show up in ELK alongside ELK's own rules, Suricata, and Zeek. ----
+- name: Create the Wazuh-alerts agent policy
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/agent_policies"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body:
+      id: gaky-wazuh
+      name: "GAKY - Wazuh alerts to ELK"
+      namespace: default
+      monitoring_enabled: [logs, metrics]
+    status_code: [200, 409]
+  failed_when: false
+
+- name: Ship Wazuh alerts.json to ELK (custom log integration → wazuh.alerts)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/package_policies"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body:
+      name: wazuh-alerts-gaky-wazuh
+      namespace: default
+      policy_id: gaky-wazuh
+      package: { name: log, version: "{{ fleet_pkg_ver.log }}" }
+      # Simplified package-policy inputs format (the full-array form is rejected for this pkg).
+      inputs:
+        "logs-logfile":
+          enabled: true
+          streams:
+            "log.logs":
+              enabled: true
+              vars:
+                paths: ["/var/ossec/logs/alerts/alerts.json"]
+                "data_stream.dataset": wazuh.alerts
+    status_code: [200, 409, 400]
+  failed_when: false
+
+# SELF-HEAL: the "log" package sets logs-wazuh.alerts@package default_pipeline ->
+# logs-wazuh.alerts-<ver> but does NOT actually create that ingest pipeline, so every
+# alert fails with "pipeline ... does not exist" (400) and is DROPPED (0 wazuh docs in
+# ELK). Create it here (JSON-parse the alert line + set @timestamp). Idempotent (PUT).
+- name: Ensure the Wazuh alerts ingest pipeline exists (else every alert 400-drops)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9200/_ingest/pipeline/logs-wazuh.alerts-{{ fleet_pkg_ver.log }}"
+    method: PUT
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body:
+      description: "GAKY self-heal: parse Wazuh alerts JSON + map rule.level -> event.severity"
+      processors:
+        - json: { field: message, add_to_root: true, ignore_failure: true }
+        - date: { field: timestamp, target_field: "@timestamp", formats: ["ISO8601"], ignore_failure: true }
+        - set: { field: event.dataset, value: wazuh.alerts, ignore_failure: true }
+        - set: { field: event.module, value: wazuh, ignore_failure: true }
+        - set: { field: event.kind, value: alert, ignore_failure: true }
+        # Map the Wazuh rule level (0-15) to an ECS-ish event.severity band the detection
+        # rule's severity_mapping keys off: 0-3 low(21), 4-7 med(47), 8-11 high(73), 12+ crit(99).
+        - script:
+            ignore_failure: true
+            source: >-
+              if (ctx.rule != null && ctx.rule.level != null) {
+                long l = ((Number)ctx.rule.level).longValue(); int s;
+                if (l>=12) s=99; else if (l>=8) s=73; else if (l>=4) s=47; else s=21;
+                if (ctx.event==null){ctx.event=new HashMap();} ctx.event.severity=s;
+              }
+    status_code: [200, 201]
+  failed_when: false
+
+# Promote Wazuh alerts into Kibana Security -> Alerts (with severity mapped from the
+# Wazuh rule level). Wazuh isn't an official Elastic integration, so there's no prebuilt
+# rule for it (unlike Suricata/Zeek) — this custom query rule fills that gap.
+- name: Create the Wazuh detection rule (Wazuh alerts -> Security Alerts, severity-mapped)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/detection_engine/rules"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body:
+      rule_id: gaky-wazuh-alerts
+      name: "Wazuh Alert (GAKY)"
+      description: "Promotes Wazuh alerts (rule.level >= 7) into Security -> Alerts, severity mapped from the Wazuh rule level."
+      type: query
+      language: kuery
+      query: 'event.dataset:"wazuh.alerts" and rule.level >= 7'
+      index: ["logs-wazuh.alerts-*"]
+      enabled: true
+      risk_score: 47
+      severity: medium
+      severity_mapping:
+        - { field: event.severity, operator: equals, value: "21", severity: low }
+        - { field: event.severity, operator: equals, value: "47", severity: medium }
+        - { field: event.severity, operator: equals, value: "73", severity: high }
+        - { field: event.severity, operator: equals, value: "99", severity: critical }
+      from: "now-660s"
+      interval: "5m"
+      max_signals: 1000
+      tags: ["GAKY", "Wazuh"]
+      author: ["GAKY"]
+    status_code: [200, 409]
+  failed_when: false
+
+# ---- ES service token for the Fleet Server (delete+create → fresh each run) ----
+- name: Delete any existing Fleet Server service token
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9200/_security/service/elastic/fleet-server/credential/token/{{ fleet_service_token_name }}"
+    method: DELETE
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    status_code: [200, 404]
+  failed_when: false
+
+- name: Create the Fleet Server service token
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9200/_security/service/elastic/fleet-server/credential/token/{{ fleet_service_token_name }}"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    status_code: 200
+  register: fleet_token
+
+- name: Stash the service token
+  ansible.builtin.set_fact:
+    fleet_service_token: "{{ fleet_token.json.token.value }}"
+
+# ---- Fleet Server container (co-located in the docker-elk compose) ----
+- name: Add the Fleet Server service to the compose override
+  ansible.builtin.blockinfile:
+    path: "{{ fleet_base_dir }}/docker-compose.override.yml"
+    marker: "# {mark} GAKY fleet-server service"
+    block: "{{ lookup('template', 'fleet-server.compose.yml.j2') }}"
+
+- name: (Re)create the Fleet Server container
+  ansible.builtin.command:
+    cmd: docker compose up -d fleet-server
+    chdir: "{{ fleet_base_dir }}"
+  changed_when: true
+
+- name: Wait for the Fleet Server to report HEALTHY
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8220/api/status"
+    validate_certs: false
+    status_code: 200
+  register: fs_status
+  until: fs_status.status == 200 and (fs_status.json.status | default('')) == 'HEALTHY'
+  retries: 40
+  delay: 10
+  failed_when: false
+
+- name: Grab the Fleet Server container logs if it did not become HEALTHY (diagnostics)
+  ansible.builtin.command: docker logs --tail 40 fleet-server
+  register: fs_logs
+  changed_when: false
+  failed_when: false
+  when: fs_status.status != 200 or (fs_status.json.status | default('')) != 'HEALTHY'
+
+- name: Show Fleet Server diagnostics
+  ansible.builtin.debug:
+    var: fs_logs.stderr_lines
+  when: fs_logs is defined and fs_logs.stderr_lines is defined
+
+- name: Report Fleet status
+  ansible.builtin.debug:
+    msg: >-
+      Fleet Server {{ fleet_server_url }} status={{ fs_status.json.status | default('UNKNOWN') }} .
+      Kibana Fleet UI: http://{{ fleet_server_host_ip }}:5601/app/fleet (elastic/{{ fleet_es_password }}).
+      Endpoint policies: {{ fleet_policies | map(attribute='id') | list }}.
+
+# ---- NSM (Suricata/Zeek) ingest-pipeline self-heal -------------------------------------------
+# After the sensor's suricata+zeek integrations exist, their ES ingest pipelines can be MISSING
+# (partial EPM state), so Logstash 400-drops every suricata.eve/zeek.* doc and the SOC loses all
+# network visibility while the sensor looks healthy. The ELK role's DELETE+reinstall self-heal
+# CANNOT run here (DELETE is refused while the sensor holds an active package policy), but a
+# force-REINSTALL (POST force:true) regenerates the pipelines and is safe with active policies.
+# Verified 2026-10-09: force-reinstall restored 48 suricata/zeek pipelines -> data flowed.
+- name: NSM — read suricata/zeek installed versions
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/epm/packages/{{ item }}"
+    method: GET
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    status_code: [200]
+  register: nsm_pkg
+  loop: [suricata, zeek]
+  failed_when: false
+
+- name: NSM — check each has a logs-<pkg>.* ingest pipeline
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9200/_ingest/pipeline/logs-{{ item }}.*?filter_path=*.version"
+    method: GET
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    status_code: [200, 404]
+  register: nsm_pipe
+  loop: [suricata, zeek]
+  failed_when: false
+
+- name: NSM — force-reinstall any package whose pipelines are missing (regenerates them)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:5601/api/fleet/epm/packages/{{ item.0.item }}/{{ item.0.json.item.version }}"
+    method: POST
+    url_username: "{{ fleet_es_user }}"
+    url_password: "{{ fleet_es_password }}"
+    force_basic_auth: true
+    headers: { kbn-xsrf: "true" }
+    body_format: json
+    body: { force: true }
+    status_code: [200, 409]
+    timeout: 600
+  loop: "{{ nsm_pkg.results | zip(nsm_pipe.results) | list }}"
+  loop_control:
+    label: "{{ item.0.item }}"
+  when:
+    - item.0.json is defined and item.0.json.item is defined
+    - item.1.json is defined and (item.1.json | length) == 0
+  failed_when: false

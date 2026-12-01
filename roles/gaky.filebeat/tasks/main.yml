@@ -1,0 +1,107 @@
+---
+- name: Fail if an unknown log_profile was requested
+  ansible.builtin.assert:
+    that: log_profile in filebeat_profiles
+    fail_msg: "log_profile '{{ log_profile }}' is not defined in filebeat_profiles: {{ filebeat_profiles.keys() | list }}"
+
+# ============ dns_server: ensure BIND actually logs queries ============
+# BIND allows only ONE logging{} clause, and gaky.ludus_dns may already define one -
+# so only add ours if no logging clause exists, to avoid a duplicate-block config error.
+- name: BIND query logging (dns_server profile)
+  when: (filebeat_profiles[log_profile].ensure_bind_logging | default(false)) | bool
+  block:
+    - name: Check for an existing BIND logging clause
+      ansible.builtin.shell: |
+        set -o pipefail
+        grep -REl 'logging[[:space:]]*\{' /etc/bind/ 2>/dev/null || true
+      args:
+        executable: /bin/bash
+      register: bind_logging
+      changed_when: false
+
+    - name: Add query logging only if none is configured
+      when: bind_logging.stdout | trim == ""
+      block:
+        - name: Create the BIND log directory
+          ansible.builtin.file:
+            path: "{{ filebeat_bind_log_dir }}"
+            state: directory
+            owner: bind
+            group: bind
+            mode: "0755"
+
+        - name: Deploy the query-logging clause
+          ansible.builtin.template:
+            src: bind-query-logging.conf.j2
+            dest: /etc/bind/named.conf.log
+            mode: "0644"
+          notify: reload bind
+
+        - name: Include the clause from named.conf.local
+          ansible.builtin.lineinfile:
+            path: /etc/bind/named.conf.local
+            line: 'include "/etc/bind/named.conf.log";'
+            state: present
+            create: true
+            mode: "0644"
+          notify: reload bind
+
+# ============ Elastic APT repo + Filebeat ============
+- name: Install prerequisites
+  ansible.builtin.apt:
+    name: [curl, gnupg, apt-transport-https, ca-certificates]
+    state: present
+    update_cache: true
+
+- name: Add the Elastic apt signing key
+  ansible.builtin.shell: >-
+    curl -fsSL https://artifacts.elastic.co/GPG-KEY-elasticsearch |
+    gpg --batch --yes --dearmor -o /usr/share/keyrings/elastic.gpg
+  args:
+    creates: /usr/share/keyrings/elastic.gpg
+
+- name: Add the Elastic 8.x apt repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/usr/share/keyrings/elastic.gpg] https://artifacts.elastic.co/packages/8.x/apt stable main"
+    filename: elastic-8.x
+    state: present
+
+- name: Install Filebeat (pinned to the stack version)
+  ansible.builtin.apt:
+    name: "filebeat={{ beats_version }}"
+    state: present
+    update_cache: true
+
+- name: Deploy the Filebeat config (profile {{ log_profile }})
+  ansible.builtin.template:
+    src: filebeat.yml.j2
+    dest: /etc/filebeat/filebeat.yml
+    mode: "0600"
+  notify: restart filebeat
+
+- name: Ensure Filebeat is enabled and running
+  ansible.builtin.systemd:
+    name: filebeat
+    state: started
+    enabled: true
+    daemon_reload: true
+
+# Load the Filebeat index template (ECS keyword mappings for filebeat-*) + module ingest
+# pipelines into ES. ilm=false + a broad filebeat-* pattern matches the dated indices Logstash
+# writes. Filebeat ships via Logstash, which never installs these, so without it filebeat-*
+# fields are dynamically mapped. Best-effort + marker so it retries if ES was briefly down.
+- name: Install the Filebeat index template + ingest pipelines into Elasticsearch
+  ansible.builtin.shell: >-
+    filebeat setup --index-management --pipelines
+    -E setup.ilm.enabled=false
+    -E setup.template.name=filebeat
+    -E setup.template.pattern='filebeat-*'
+    -E output.logstash.enabled=false
+    -E "output.elasticsearch.hosts=['{{ beats_es_host }}']"
+    -E "output.elasticsearch.username={{ beats_es_user }}"
+    -E "output.elasticsearch.password={{ beats_es_password }}"
+    && touch /etc/filebeat/.es_setup_done
+  args:
+    creates: /etc/filebeat/.es_setup_done
+  when: filebeat_install_pipelines | bool
+  failed_when: false

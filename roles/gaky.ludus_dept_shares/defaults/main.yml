@@ -1,0 +1,29 @@
+---
+# gaky.ludus_dept_shares — per-domain department SMB shares + H: logon-drive mapping + auditing.
+#
+# Runs ON a domain controller. The domain (FQDN / NetBIOS / DN) is derived at RUNTIME via
+# Get-ADDomain, so the SAME role works on DC01 (gaky.lab), DC02 (mfg.gaky.lab) and DC03
+# (mobilia.lab) with only the per-DC `dept_shares` list differing — set it in each DC's role_vars.
+#
+# This supersedes the dept-share block that lived in gaky.ludus_ad (which was never wired into the
+# config and was hardcoded to the single gaky.lab OU=Departments layout). scriptPath is assigned by
+# GROUP MEMBERSHIP here (not by OU), because the badsectorlabs-built domains use OU=HR/Finance/...
+# directly under the domain, not OU=Departments,OU=GAKY.
+
+gaky_create_dept_shares: true
+dept_shares_root: 'C:\Shares'
+
+# One SMB share per entry: folder <root>\<name>, share name <name>, broken-inheritance NTFS with
+# Modify for the dept `group` (AGDLP), Full for Admins/SYSTEM/Domain Admins, an audit SACL, and a
+# dept bait file. `group` is the dept's GLOBAL group IN THIS DOMAIN (sAMAccountName). The default
+# list is the gaky.lab (DC01) set; override per-DC in range-config.gaky.yml role_vars (see README
+# in the deliverable for the mfg/mobilia lists).
+dept_shares:
+  - { name: HR,         group: GG_HR }
+  - { name: Finance,    group: GG_Finance }
+  - { name: Dev,        group: GG_Dev }
+  - { name: IT,         group: GG_IT }
+  - { name: Helpdesk,   group: GG_Helpdesk }
+  - { name: SOC,        group: GG_SOC }
+  - { name: Management, group: GG_Mgmt }
+  - { name: Executive,  group: GG_Executives }

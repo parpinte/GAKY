@@ -1,0 +1,17 @@
+---
+# gaky.ludus_wazuh_server — install the FULL Wazuh all-in-one stack (indexer + manager
+# + dashboard) headlessly via the official assistant. Second SIEM alongside ELK. Needs
+# >= 8 GB RAM (set ram_gb: 8 on the VM). Dashboard = https://<box> (admin / generated pw).
+wazuh_version_branch: "4.14"
+wazuh_install_url: "https://packages.wazuh.com/{{ wazuh_version_branch }}/wazuh-install.sh"
+wazuh_install_dir: /opt/wazuh-install
+
+# wazuh-install.sh generates a RANDOM admin password on every (re)install, so a destroy+redeploy
+# keeps changing the dashboard login. Pin it to a known value so it is deterministic across
+# rebuilds. Applied post-install with the official wazuh-passwords-tool.sh (talks to the indexer
+# with the admin cert, so it does NOT need the old password). Lab-only credential.
+# ⚠️ wazuh-passwords-tool.sh ONLY accepts the symbols . * + ? - (NOT @ ! # etc.) and requires
+# upper+lower+digit+symbol — an invalid password makes the tool ERROR mid-run and corrupt the
+# internalusers state (both old and new passwords then fail auth). Keep it within that charset.
+wazuh_admin_password: "Gaky.Wazuh-2026.SOC"
+wazuh_passwords_tool_url: "https://packages.wazuh.com/{{ wazuh_version_branch }}/wazuh-passwords-tool.sh"

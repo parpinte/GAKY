@@ -1,0 +1,18 @@
+---
+gaky_domain: gaky.lab
+gaky_realm: GAKY.LAB
+gaky_dc_ip: "10.12.10.10"          # hq-dc01 (gaky.lab forest root) in the GOAD range
+
+# Bootstrap domain admin used to perform the join. This GOAD forest uses 'domainadmin'
+# (badsectorlabs), NOT the old gaky.ludus_ad 'gaky_da'.
+gaky_join_user: domainadmin
+gaky_join_password: password
+
+# ---- set per-machine in role_vars ----
+# Container the computer account lands in. CN=Computers always exists; the old
+# OU=Servers,OU=GAKY tree is not present in the badsectorlabs-built forest.
+linux_join_ou: "CN=Computers,DC=gaky,DC=lab"
+# AD groups allowed to log in (Domain Admins is always added).
+linux_join_login_groups: []
+# AD groups granted sudo on this box.
+linux_join_sudo_groups: []

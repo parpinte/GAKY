@@ -1,0 +1,11 @@
+# GAKY storefront — internal deploy notes (do not commit)
+
+Infra:
+- App + MySQL on this host (GK-web, 10.12.20.13).
+- Domain: gaky.lab, DC = DC01 ({{ gaky_web_dc_ip }}). Dept file shares: \\DC01\HR, \\DC01\Finance, \\DC01\Dev.
+- Remote access: vpn.gaky.eu (OpenVPN) — VPN password is your AD password.
+
+Ops shortcuts:
+- DB restore:  mysql -uroot -p{{ gaky_web_mysql_root_pw }} {{ gaky_web_db_name }} < backup.sql
+- Users authenticate against AD with their own domain credentials (no shared/service login).
+- Note: dept shares are segmented — you only see your own department's folder.

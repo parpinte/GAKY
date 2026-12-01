@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Import configuration (YAML)</h1>
+<div class="formbox">
+  <form method="post" action="{{ url_for('admin.import_config') }}">
+    <textarea name="config" rows="6" cols="60" placeholder="paste YAML config"></textarea>
+    <button>Import</button>
+  </form>
+  {% if result is not none %}<pre class="out">{{ result }}</pre>{% endif %}
+</div>
+{% endblock %}

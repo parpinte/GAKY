@@ -1,0 +1,12 @@
+[Unit]
+Description=GAKY Suricata GRE mirror (re-apply gretap + tc mirred at boot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/suricata-mirror.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,240 @@
+---
+- name: Office role only targets Windows
+  ansible.builtin.meta: end_host
+  when: ansible_os_family != "Windows"
+
+# Idempotency — Office LTSC 2024 is Click-to-Run, installed under ...\root\Office16\.
+- name: Check whether Office (C2R) is already installed
+  ansible.windows.win_stat:
+    path: 'C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE'
+  register: office_word
+  failed_when: false
+
+- name: Check the 32-bit Program Files location too
+  ansible.windows.win_stat:
+    path: 'C:\Program Files (x86)\Microsoft Office\root\Office16\WINWORD.EXE'
+  register: office_word_x86
+  failed_when: false
+
+- name: Install Office LTSC Professional Plus 2024 via the Office Deployment Tool
+  when: not (office_word.stat.exists | default(false)) and not (office_word_x86.stat.exists | default(false))
+  block:
+    - name: Ensure the ODT working directory exists
+      ansible.windows.win_file:
+        path: "{{ office_odt_dir }}"
+        state: directory
+
+    - name: Download the Office Deployment Tool
+      ansible.windows.win_get_url:
+        url: "{{ office_odt_url }}"
+        dest: '{{ office_odt_dir }}\odt-bootstrap.exe'
+        timeout: 600
+      register: office_odt_dl
+      failed_when: false   # MS rotates the ODT build URL; a bad URL skips Office on this host, it does NOT abort the deploy
+
+    - name: Note when the ODT could not be downloaded (Office install skipped)
+      ansible.builtin.debug:
+        msg: >-
+          ODT not reachable at {{ office_odt_url }} — skipping Office on this host.
+          Update office_odt_url (MS rotates the build; Download Center ID 49117 / https://aka.ms/ODT)
+          or point it at a LAN mirror. Macro-security weakening is still applied below.
+      when: office_odt_dl.failed | default(true)
+
+    # The ODT self-extractor is a GUI-subsystem exe, so launching it via win_shell/cmd returns
+    # IMMEDIATELY (before extraction finishes) -> setup.exe isn't there yet -> the install silently
+    # skipped. Start-Process -Wait blocks until it actually exits, so setup.exe exists afterward.
+    - name: Extract setup.exe from the ODT self-extractor (wait for it to finish)
+      ansible.windows.win_shell: |
+        $p = Start-Process -FilePath "{{ office_odt_dir }}\odt-bootstrap.exe" `
+          -ArgumentList '/quiet','/extract:{{ office_odt_dir }}' -Wait -PassThru -NoNewWindow
+        exit $p.ExitCode
+      args:
+        creates: '{{ office_odt_dir }}\setup.exe'
+      when:
+        - not (office_odt_dl.failed | default(true))
+        - office_odt_is_bootstrapper | bool
+      failed_when: false
+
+    - name: Confirm the ODT setup.exe is present
+      ansible.windows.win_stat:
+        path: '{{ office_odt_dir }}\setup.exe'
+      register: office_setup_exe
+      when: not (office_odt_dl.failed | default(true))
+
+    - name: Note when ODT did not yield setup.exe (Office install skipped)
+      ansible.builtin.debug:
+        msg: >-
+          ODT downloaded but setup.exe was not produced in {{ office_odt_dir }} — the URL may be
+          an HTML page, not the self-extractor. Check office_odt_url / office_odt_is_bootstrapper.
+          Office NOT installed on this host.
+      when:
+        - not (office_odt_dl.failed | default(true))
+        - not (office_setup_exe.stat.exists | default(false))
+
+    - name: Render the ODT configuration.xml (LTSC Pro Plus 2024, Volume/MAK)
+      ansible.windows.win_template:
+        src: office-config.xml.j2
+        dest: '{{ office_odt_dir }}\configuration.xml'
+      when:
+        - not (office_odt_dl.failed | default(true))
+        - office_setup_exe.stat.exists | default(false)
+
+    # setup.exe /configure hands the real work to the OfficeClickToRun SERVICE and returns EARLY —
+    # it does NOT block until Office is installed. If the role proceeds on that early return, the
+    # next role (autologon) REBOOTS the box and interrupts the in-progress ClickToRun install, so
+    # Office never finishes (verified: a direct /configure installs Word+Outlook in ~2 min, but the
+    # deploy left it absent). So we LAUNCH it, then explicitly WAIT until WINWORD.EXE exists before
+    # the play moves on. Downloads the source from the Office CDN — large + slow.
+    - name: Launch the Office install (setup.exe /configure -> OfficeClickToRun service)
+      ansible.windows.win_shell: |
+        Start-Process -FilePath "{{ office_odt_dir }}\setup.exe" `
+          -ArgumentList '/configure','{{ office_odt_dir }}\configuration.xml' -WindowStyle Hidden
+      register: office_install
+      when:
+        - not (office_odt_dl.failed | default(true))
+        - office_setup_exe.stat.exists | default(false)
+      failed_when: false
+
+    - name: Wait for ClickToRun to finish (WINWORD.EXE present) so a later reboot can't interrupt it
+      ansible.windows.win_shell: |
+        if (Test-Path "C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE") { exit 0 } else { exit 1 }
+      register: office_wait
+      until: office_wait.rc == 0
+      retries: "{{ office_install_wait_retries | default(60) }}"   # 60 x 30s = up to 30 min
+      delay: 30
+      changed_when: false
+      failed_when: false
+      when:
+        - not (office_odt_dl.failed | default(true))
+        - office_setup_exe.stat.exists | default(false)
+
+    - name: Re-check whether Office installed
+      ansible.windows.win_stat:
+        path: 'C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE'
+      register: office_word_post
+      when:
+        - not (office_odt_dl.failed | default(true))
+        - office_setup_exe.stat.exists | default(false)
+
+    - name: Report the Office install outcome
+      ansible.builtin.debug:
+        msg: >-
+          Office LTSC Pro Plus 2024 install
+          {{ 'SUCCEEDED' if (office_word_post.stat.exists | default(false)) else 'did NOT complete — check the Office logs in C:\\Windows\\Temp' }}
+          (setup rc={{ office_install.rc | default('n/a') }};
+          activation={{ 'auto (MAK baked in)' if (office_mak_key | length > 0) else 'MANUAL — run ospp.vbs /inpkey + /act' }}).
+      when:
+        - not (office_odt_dl.failed | default(true))
+        - office_setup_exe.stat.exists | default(false)
+
+# ---------------- Deliberately weaken macro security (lab attack surface) ----------------
+# Office LTSC 2024 is still registry version 16.0, so these policy paths are unchanged.
+- name: Enable all VBA macros (VBAWarnings=1) + VBA object model access
+  ansible.windows.win_regedit:
+    path: 'HKLM:\SOFTWARE\Policies\Microsoft\Office\16.0\{{ item }}\Security'
+    name: "{{ reg.name }}"
+    data: 1
+    type: dword
+  loop: "{{ ['word','excel','powerpoint','outlook','access','publisher'] }}"
+  loop_control:
+    loop_var: item
+  vars:
+    reg: { name: VBAWarnings }
+  when: office_enable_macros | bool
+  failed_when: false
+
+- name: Trust access to the VBA project object model (AccessVBOM=1)
+  ansible.windows.win_regedit:
+    path: 'HKLM:\SOFTWARE\Policies\Microsoft\Office\16.0\{{ item }}\Security'
+    name: AccessVBOM
+    data: 1
+    type: dword
+  loop: ['word','excel','powerpoint','outlook','access','publisher']
+  loop_control:
+    loop_var: item
+  when: office_enable_macros | bool
+  failed_when: false
+
+- name: Disable Protected View (so attachments/internet docs run macros immediately)
+  ansible.windows.win_regedit:
+    path: 'HKLM:\SOFTWARE\Policies\Microsoft\Office\16.0\{{ item.0 }}\Security\ProtectedView'
+    name: "{{ item.1 }}"
+    data: 1
+    type: dword
+  loop: "{{ ['word','excel','powerpoint'] | product(['DisableInternetFilesInPV','DisableAttachmentsInPV','DisableUnsafeLocationsInPV']) | list }}"
+  when: office_disable_protected_view | bool
+  failed_when: false
+
+- name: Note
+  ansible.builtin.debug:
+    msg: "Office LTSC Pro Plus 2024 install attempted via ODT; macros ENABLED (VBAWarnings=1) machine-wide for VBA-macro attack simulation."
+
+# Outlook Object Model Guard -> auto-approve programmatic access (belt-and-braces alongside the
+# Redemption library that gaky.ludus_ghosts_agent registers). Without this, the GHOSTS Outlook
+# handler hits the "a program is trying to send an e-mail on your behalf - Allow/Deny" modal and
+# the send blocks until a human clicks. Set in the Default User hive so every persona profile
+# created on this box (at first autologon) inherits auto-approve. (1 = automatically approve.)
+- name: Outlook — allow programmatic access without prompting (Default User hive)
+  ansible.windows.win_shell: |
+    reg load "HKU\GAKYDEF" C:\Users\Default\NTUSER.DAT
+    $base = 'HKU\GAKYDEF\Software\Policies\Microsoft\Office\16.0\Outlook\Security'
+    reg add $base /v AdminSecurityMode /t REG_DWORD /d 3 /f
+    reg add $base /v PromptOOMSend /t REG_DWORD /d 1 /f
+    reg add $base /v PromptOOMAddressBookAccess /t REG_DWORD /d 1 /f
+    reg add $base /v PromptOOMAddressInformationAccess /t REG_DWORD /d 1 /f
+    reg add $base /v PromptOOMMeetingTaskRequestResponse /t REG_DWORD /d 1 /f
+    reg add $base /v PromptOOMFormulaAccess /t REG_DWORD /d 1 /f
+    reg add $base /v PromptOOMSaveAs /t REG_DWORD /d 1 /f
+    reg unload "HKU\GAKYDEF"
+  changed_when: true
+  failed_when: false
+
+# ---------------- Seed document templates for realistic (shell-launched) document activity ----
+# The GHOSTS/n8n "document" activity copies one of these templates to a meaningfully-named file
+# in the persona's Documents folder and OPENS it via the shell (explorer.exe), so Office is
+# launched as a child of explorer.exe (like a real double-click) with genuine artifacts (the
+# saved file, the ~$ lock, MRU/Recent). This REPLACES the COM-automation path (svchost
+# DcomLaunch -> WINWORD /Automation -Embedding), which was the document-activity fingerprint
+# identified in the dataset-realism audit.
+- name: Create the GAKY document-templates directory
+  ansible.windows.win_file:
+    path: "{{ office_doctemplates_dir }}"
+    state: directory
+  when: office_seed_doctemplates | bool
+
+- name: Deploy the Office document templates (docx/xlsx/pptx)
+  ansible.windows.win_copy:
+    src: doctemplates/
+    dest: "{{ office_doctemplates_dir }}\\"
+  when: office_seed_doctemplates | bool
+
+# Benign failed-logon helper (realism audit #5): lets the GHOSTS remote/share activity emit a
+# realistic failed network logon (EID 4625) WITHOUT a credential on the command line, replacing
+# the old `net use /user:<pass>` fumble. The generator rate-limits it so it never locks the account.
+- name: Deploy the benign failed-logon helper
+  ansible.windows.win_copy:
+    src: gaky-failauth.ps1
+    dest: 'C:\ProgramData\GAKY\gaky-failauth.ps1'
+  when: office_seed_doctemplates | bool
+
+# Document-content generator (realism audit — document VARIANCE): injects the model-drafted text
+# into a copied Office template via OpenXML (no COM), so each document reads differently instead of
+# being one of three static templates. The GHOSTS/n8n document activity calls this, then opens the
+# file via explorer.exe (explorer -> WINWORD/EXCEL/POWERPNT lineage preserved). See Build Document.
+- name: Deploy the OpenXML document-content generator (gaky-docgen.ps1)
+  ansible.windows.win_copy:
+    src: gaky-docgen.ps1
+    dest: 'C:\ProgramData\GAKY\gaky-docgen.ps1'
+  when: office_seed_doctemplates | bool
+
+- name: Seed a few lived-in documents in Public Documents
+  ansible.windows.win_copy:
+    src: "doctemplates/{{ item.src }}"
+    dest: "C:\\Users\\Public\\Documents\\{{ item.dest }}"
+  loop:
+    - { src: word1.docx, dest: "Quarterly Status Report.docx" }
+    - { src: word3.docx, dest: "Team Meeting Minutes.docx" }
+    - { src: excel1.xlsx, dest: "Department Budget.xlsx" }
+    - { src: excel3.xlsx, dest: "Project Plan.xlsx" }
+    - { src: ppt1.pptx, dest: "Project Kickoff.pptx" }
+  when: office_seed_doctemplates | bool

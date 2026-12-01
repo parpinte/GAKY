@@ -1,0 +1,13 @@
+---
+wazuh_version: "4.9"
+
+# SOC node IPs (VLAN 40). The cert bundle is generated for all three so the
+# manager/dashboard role can reuse it.
+wazuh_indexer_ip: "10.12.40.16"     # this box (elasticsearch / M18)
+wazuh_manager_ip: "10.12.40.11"     # wazuh box / M13 (manager + dashboard)
+
+wazuh_indexer_node: "node-1"
+wazuh_server_node: "wazuh-1"
+wazuh_dashboard_node: "dashboard-1"
+
+wazuh_base_dir: /opt/wazuh-install

@@ -1,0 +1,44 @@
+# Auditbeat - owns the kernel audit netlink (auditd service is disabled by the role),
+# plus file-integrity and host/process/socket/user telemetry. Ships to Logstash.
+auditbeat.modules:
+  - module: auditd
+    audit_rules: |
+      ## process execution
+      -a always,exit -F arch=b64 -S execve,execveat -k exec
+      -a always,exit -F arch=b32 -S execve,execveat -k exec
+      ## identity / privilege files
+      -w /etc/passwd -p wa -k identity
+      -w /etc/shadow -p wa -k identity
+      -w /etc/group  -p wa -k identity
+      -w /etc/sudoers -p wa -k sudoers
+      -w /etc/sudoers.d/ -p wa -k sudoers
+      ## authentication / ssh
+      -w /var/log/auth.log -p wa -k auth
+      -w /root/.ssh/ -p wa -k ssh_keys
+      ## privilege escalation
+      -a always,exit -F arch=b64 -S setuid,setgid,setreuid,setregid -k priv_esc
+      ## network config changes
+      -w /etc/hosts -p wa -k network
+      -w /etc/resolv.conf -p wa -k network
+
+  - module: file_integrity
+    paths:
+      - /bin
+      - /usr/bin
+      - /sbin
+      - /usr/sbin
+      - /etc
+
+  - module: system
+    datasets: [host, login, package, process, socket, user]
+    period: 10s
+    state.period: 12h
+
+fields_under_root: true
+fields:
+  range: gaky
+
+output.logstash:
+  hosts: ["{{ beats_logstash_host }}"]
+
+logging.level: info

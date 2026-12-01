@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  role_name: ludus_autologon
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Durable console-autologon fix for Windows workstations: writes the DefaultPassword that
+    badsectorlabs ludus_ad_misconfigs omits (and re-asserts AutoAdminLogon/user/domain), then
+    reboots once so the GHOSTS persona logs in. Idempotent — reboots only when autologon changed.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Windows
+      versions: [all]
+  galaxy_tags: [autologon, winlogon, ghosts, persona, ludus]
+dependencies: []

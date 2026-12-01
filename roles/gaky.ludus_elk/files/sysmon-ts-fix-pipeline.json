@@ -1,0 +1,12 @@
+{
+  "description": "GAKY: correct Sysmon EID3 (network) / EID22 (DNS) UtcTime +offset bug. Those events are timestamped from a base captured at Sysmon service start, so after a clock step they are off (observed +1h) while every other channel is correct. When @timestamp (from Sysmon UtcTime) is more than 5min ahead of the reliable event.created, reset @timestamp from event.created and tag the doc.",
+  "processors": [
+    {
+      "script": {
+        "lang": "painless",
+        "ignore_failure": true,
+        "source": "if (ctx.event == null || ctx.event.created == null || ctx['@timestamp'] == null) { return; } def ts = ctx['@timestamp']; def ec = ctx.event.created; long tsm = (ts instanceof String) ? ZonedDateTime.parse(ts).toInstant().toEpochMilli() : ts.toInstant().toEpochMilli(); long ecm = (ec instanceof String) ? ZonedDateTime.parse(ec).toInstant().toEpochMilli() : ec.toInstant().toEpochMilli(); if (tsm - ecm > 300000) { ctx['@timestamp'] = ec; if (ctx.tags == null) { ctx.tags = new ArrayList(); } if (!ctx.tags.contains('gaky_ts_corrected')) { ctx.tags.add('gaky_ts_corrected'); } }"
+      }
+    }
+  ]
+}

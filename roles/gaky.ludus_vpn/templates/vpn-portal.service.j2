@@ -1,0 +1,16 @@
+[Unit]
+Description=GAKY VPN self-service portal (Flask)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Runs as root to read /etc/openvpn/credentials + the client profile.
+Environment=VPN_CREDS=/etc/openvpn/credentials
+Environment=VPN_PROFILE=/etc/openvpn/client/gaky.ovpn
+Environment=VPN_PORTAL_PORT={{ vpn_portal_port }}
+ExecStart=/usr/bin/python3 /opt/vpn-portal/vpn_portal.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

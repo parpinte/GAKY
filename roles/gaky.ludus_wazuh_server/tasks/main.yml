@@ -1,0 +1,100 @@
+---
+- name: Install prerequisites
+  ansible.builtin.apt:
+    name: [curl, tar, ca-certificates, gnupg]
+    state: present
+    update_cache: true
+
+- name: Refresh the CA trust store
+  ansible.builtin.command: update-ca-certificates
+  changed_when: false
+
+- name: Check whether Wazuh is already installed (idempotency guard)
+  ansible.builtin.stat:
+    path: /var/ossec/bin/wazuh-control
+  register: wazuh_installed
+
+- name: Install the Wazuh all-in-one stack
+  when: not wazuh_installed.stat.exists
+  block:
+    - name: Create the install dir
+      ansible.builtin.file:
+        path: "{{ wazuh_install_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Download the Wazuh installation assistant
+      ansible.builtin.get_url:
+        url: "{{ wazuh_install_url }}"
+        dest: "{{ wazuh_install_dir }}/wazuh-install.sh"
+        mode: "0755"
+        validate_certs: false   # lab: fresh box may lack the intermediate; script self-verifies pkgs
+
+    # -a = all-in-one (indexer + manager + dashboard + self-signed certs), -o = overwrite.
+    # Long-running (~10-15 min); run async so the SSH session can't time it out.
+    - name: Run the all-in-one install (this takes ~10-15 min)
+      ansible.builtin.command:
+        cmd: "bash {{ wazuh_install_dir }}/wazuh-install.sh -a -o"
+        chdir: "{{ wazuh_install_dir }}"
+      async: 1800
+      poll: 30
+      register: wazuh_install
+      changed_when: true
+
+- name: Ensure the Wazuh services are running
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: [wazuh-indexer, wazuh-manager, wazuh-dashboard]
+  failed_when: false
+
+# Pin the admin password to a DETERMINISTIC value so a destroy+redeploy does not keep changing
+# the dashboard login (wazuh-install.sh randomises it every time). wazuh-passwords-tool.sh updates
+# the indexer security 'admin' user via the admin cert (no old password needed). Run every time so
+# the password is identical across rebuilds; best-effort so a transient indexer hiccup never fails
+# the deploy.
+- name: Download the Wazuh passwords tool
+  ansible.builtin.get_url:
+    url: "{{ wazuh_passwords_tool_url }}"
+    dest: "{{ wazuh_install_dir }}/wazuh-passwords-tool.sh"
+    mode: "0755"
+    validate_certs: false
+  failed_when: false
+
+- name: Wait for the Wazuh indexer API before changing the password
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:9200/"
+    method: GET
+    validate_certs: false
+    user: admin
+    password: "{{ wazuh_admin_password }}"
+    force_basic_auth: true
+    status_code: [200, 401]
+  register: wazuh_idx_up
+  until: wazuh_idx_up.status in [200, 401]
+  retries: 30
+  delay: 10
+  failed_when: false
+
+- name: Set the deterministic Wazuh admin password
+  ansible.builtin.command:
+    cmd: "bash {{ wazuh_install_dir }}/wazuh-passwords-tool.sh -u admin -p '{{ wazuh_admin_password }}'"
+    chdir: "{{ wazuh_install_dir }}"
+  register: wazuh_pw_set
+  changed_when: "'The password for user admin' in (wazuh_pw_set.stdout | default(''))"
+  failed_when: false
+  no_log: true
+
+- name: Restart the Wazuh dashboard + manager so the new password takes effect
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: restarted
+  loop: [wazuh-manager, wazuh-dashboard]
+  failed_when: false
+
+- name: Show the Wazuh dashboard details
+  ansible.builtin.debug:
+    msg: >-
+      Wazuh dashboard: https://{{ ansible_host | default(inventory_hostname) }}
+      login admin / {{ wazuh_admin_password }} (pinned via wazuh_admin_password — deterministic across rebuilds).

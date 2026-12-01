@@ -1,0 +1,32 @@
+# Lab overrides merged on top of deviantony/docker-elk's docker-compose.yml:
+#  - raise the JVM heaps well above the repo's 512m/256m dev defaults
+#  - run unconfined (the debian-12 Ludus template ships no apparmor_parser,
+#    same gotcha the OpenCloud/mail roles hit)
+services:
+  setup:
+    security_opt:
+      - apparmor=unconfined
+
+  elasticsearch:
+    environment:
+      ES_JAVA_OPTS: -Xms{{ elk_es_heap }} -Xmx{{ elk_es_heap }}
+      # Force a BASIC (never-expiring) license instead of docker-elk's default 30-day TRIAL,
+      # which silently expires -> "Kibana server is not ready yet". Detections are rule-based
+      # (no ML needed) and the ELK->IRIS poller is license-free, so Basic is the safe default.
+      # Want ML/anomaly jobs? set elk_start_trial_license=true (30-day, one-time) instead.
+      xpack.license.self_generated.type: "{{ 'trial' if elk_start_trial_license | bool else 'basic' }}"
+    security_opt:
+      - apparmor=unconfined
+    restart: unless-stopped
+
+  logstash:
+    environment:
+      LS_JAVA_OPTS: -Xms{{ elk_ls_heap }} -Xmx{{ elk_ls_heap }}
+    security_opt:
+      - apparmor=unconfined
+    restart: unless-stopped
+
+  kibana:
+    security_opt:
+      - apparmor=unconfined
+    restart: unless-stopped

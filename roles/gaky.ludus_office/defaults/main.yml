@@ -1,0 +1,37 @@
+---
+# gaky.ludus_office — install Microsoft Office LTSC Professional Plus 2024 (the volume/MAK
+# edition) via the Office Deployment Tool (ODT), and DELIBERATELY WEAKEN macro security so
+# VBA-macro attacks execute (a lab attack surface for the dataset). The target boxes reach the
+# Office CDN directly over the Ludus NAT, so setup.exe downloads the install source itself.
+
+# Office Deployment Tool self-extracting installer. Microsoft ROTATES this build number, so the
+# URL will eventually 404 — when it does, update it from the Download Center (ID 49117 /
+# https://aka.ms/ODT) or point it at a LAN mirror (e.g. http://10.12.60.22:8000/odt.exe). The
+# role runs it with /extract to obtain setup.exe; a bad URL is surfaced in the deploy log (it
+# does NOT abort the whole deploy) and only Office on that host is skipped.
+office_odt_url: "https://download.microsoft.com/download/6c1eeb25-cf8b-41d9-8d0d-cc1dbc032140/officedeploymenttool_18827-20140.exe"
+office_odt_is_bootstrapper: true      # URL is the self-extracting ODT (run /extract to get setup.exe); set false if it already IS setup.exe
+office_odt_dir: 'C:\Windows\Temp\odt'
+
+# What to install — Office LTSC 2024, VOLUME channel (required for MAK activation).
+office_channel: "PerpetualVL2024"
+office_product_id: "ProPlus2024Volume"
+office_language: "en-us"
+
+# Activation. Leave EMPTY to install unlicensed and activate MANUALLY later with:
+#   cscript "C:\Program Files\Microsoft Office\root\Office16\ospp.vbs" /inpkey:<MAK>
+#   cscript "C:\Program Files\Microsoft Office\root\Office16\ospp.vbs" /act
+# Or set the 25-char MAK (NO dashes) to bake it into configuration.xml + auto-activate at
+# install time (AUTOACTIVATE=1). Default empty = manual activation (the operator's preference).
+office_mak_key: ""
+
+office_enable_macros: true            # VBAWarnings=1 (enable all macros, no prompt) + AccessVBOM=1
+office_disable_protected_view: true
+
+# ---- Document templates for realistic, shell-launched Office document activity --------------
+# The GHOSTS/n8n "document" activity copies one of these templates to a meaningfully-named file
+# and opens it via explorer.exe, so Office is launched by the shell (explorer -> WINWORD/EXCEL/
+# POWERPNT) with genuine artifacts (file, ~$ lock, MRU/Recent) instead of COM automation
+# (svchost DcomLaunch, /Automation -Embedding) — the generator fingerprint removed by the audit.
+office_seed_doctemplates: true
+office_doctemplates_dir: 'C:\ProgramData\GAKY\doctemplates'

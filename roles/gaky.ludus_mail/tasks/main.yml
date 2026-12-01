@@ -1,0 +1,211 @@
+---
+- name: Install Docker Engine (Debian repo) + prerequisites
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - ca-certificates
+      - curl
+    state: present
+    update_cache: true
+
+- name: Ensure Docker is running and enabled
+  ansible.builtin.systemd:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Ensure the Docker CLI-plugins directory exists
+  ansible.builtin.file:
+    path: /usr/local/lib/docker/cli-plugins
+    state: directory
+    mode: "0755"
+
+- name: Install Docker Compose v2 as a CLI plugin
+  ansible.builtin.get_url:
+    url: "https://github.com/docker/compose/releases/download/v2.29.7/docker-compose-linux-x86_64"
+    dest: /usr/local/lib/docker/cli-plugins/docker-compose
+    mode: "0755"
+
+- name: Create mail server directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ mail_base_dir }}"
+    - "{{ mail_base_dir }}/dms/config"
+    - "{{ mail_base_dir }}/dms/mail-data"
+    - "{{ mail_base_dir }}/dms/mail-state"
+    - "{{ mail_base_dir }}/dms/mail-logs"
+
+- name: Ensure the DMS ssl directory exists
+  ansible.builtin.file:
+    path: "{{ mail_base_dir }}/dms/config/ssl"
+    state: directory
+    mode: "0755"
+
+# A self-signed cert for mail.gaky.eu so STARTTLS is available on 143/587 (the Outlook
+# desktop app needs it). Generated once and kept (idempotent via `creates`) so the cert
+# thumbprint is stable across re-runs - trust it on any Outlook box once (Trusted Root).
+- name: Generate the mail self-signed TLS cert (idempotent)
+  ansible.builtin.command:
+    cmd: >-
+      openssl req -x509 -newkey rsa:2048 -nodes
+      -keyout {{ mail_base_dir }}/dms/config/ssl/key.pem
+      -out {{ mail_base_dir }}/dms/config/ssl/cert.pem -days 3650
+      -subj "/C=BE/O=GAKY/CN={{ mail_hostname }}"
+      -addext "subjectAltName=DNS:{{ mail_hostname }},DNS:{{ mail_domain }},DNS:mailserver"
+    creates: "{{ mail_base_dir }}/dms/config/ssl/cert.pem"
+
+# Dovecot 2.4 override: OFFER TLS (ssl = yes, NOT the DMS default `required`) while STILL
+# allowing cleartext auth (auth_allow_cleartext = yes, the 2.4 rename of the old
+# disable_plaintext_auth=no). DMS copies this file to /etc/dovecot/local.conf on CREATE.
+- name: Dovecot override - TLS offered but plaintext auth still allowed
+  ansible.builtin.copy:
+    dest: "{{ mail_base_dir }}/dms/config/dovecot.cf"
+    content: |
+      ssl = yes
+      auth_allow_cleartext = yes
+    mode: "0644"
+
+# Postfix: opportunistic TLS, never REQUIRE it for auth (keeps plaintext submission working).
+# Also add the corporate range to mynetworks so internal clients may submit WITHOUT auth
+# (deliberately-insecure mail: on-theme with spoofing-on/no-fail2ban). This is what lets the
+# Outlook desktop app send - classic Outlook won't reliably do SMTP AUTH against this server,
+# so internal submission is permitted by network. GHOSTS clients still authenticate (their
+# sasl_username stays in the telemetry); only non-authenticating clients fall back to mynetworks.
+- name: Postfix main.cf override - opportunistic TLS + corp range in mynetworks
+  ansible.builtin.copy:
+    dest: "{{ mail_base_dir }}/dms/config/postfix-main.cf"
+    content: |
+      smtpd_tls_security_level = may
+      smtpd_tls_auth_only = no
+      mynetworks = 127.0.0.0/8 [::1]/128 172.18.0.0/16 {{ mail_internal_networks }}
+      transport_maps = texthash:/tmp/docker-mailserver/postfix-transport.cf
+      # Accept mail from the external-world companies whose domains don't publicly resolve
+      # (deliberately-insecure lab mail; spoofing already allowed). Drops reject_unknown_sender_domain.
+      smtpd_sender_restrictions = permit_mynetworks, permit_sasl_authenticated, permit
+    mode: "0644"
+
+# Route the external-world company domains straight to the extworld box (no public DNS), so
+# employee REPLIES to outside companies are delivered. texthash is read live (no postmap needed).
+- name: Postfix transport map - external company domains -> extworld box
+  ansible.builtin.copy:
+    dest: "{{ mail_base_dir }}/dms/config/postfix-transport.cf"
+    content: |
+      {% for line in mail_external_transport %}
+      {{ line }}
+      {% endfor %}
+    mode: "0644"
+  when: mail_external_transport | default([]) | length > 0
+
+- name: Postfix master.cf override - submission(587) opportunistic TLS + permit internal
+  ansible.builtin.copy:
+    dest: "{{ mail_base_dir }}/dms/config/postfix-master.cf"
+    content: |
+      submission/inet/smtpd_tls_security_level=may
+      submission/inet/smtpd_tls_auth_only=no
+      submission/inet/smtpd_client_restrictions=permit_mynetworks,permit_sasl_authenticated,reject
+      submission/inet/smtpd_relay_restrictions=permit_mynetworks,permit_sasl_authenticated,reject
+    mode: "0644"
+
+- name: Deploy the mail compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ mail_base_dir }}/docker-compose.yml"
+    mode: "0644"
+
+- name: Pull and start the mail stack
+  ansible.builtin.command:
+    cmd: docker compose up -d
+    chdir: "{{ mail_base_dir }}"
+  register: mail_up
+  changed_when: "'Started' in mail_up.stderr or 'Created' in mail_up.stderr or 'Recreated' in mail_up.stderr"
+
+- name: Wait for Dovecot IMAP to be listening (mailserver ready)
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 143
+    delay: 10
+    timeout: 360
+
+- name: Read the mail roster (on the control node)
+  community.general.read_csv:
+    path: "{{ role_path }}/files/mail-users.csv"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: gaky_mail_roster
+
+- name: Get the list of existing mailboxes (empty on a fresh box - that's fine)
+  ansible.builtin.command: docker exec mailserver setup email list
+  register: dms_existing
+  changed_when: false
+  failed_when: false
+
+- name: Provision mailboxes (skips any that already exist)
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - mailserver
+      - setup
+      - email
+      - add
+      - "{{ item.username }}@{{ mail_domain }}"
+      - "{{ item.password }}"
+  loop: "{{ gaky_mail_roster.list }}"
+  loop_control:
+    label: "{{ item.username }}@{{ mail_domain }} ({{ item.strength }})"
+  when: (item.username ~ '@' ~ mail_domain) not in (dms_existing.stdout | default(''))
+  changed_when: true
+
+- name: Set the Belgian keyboard layout
+  ansible.builtin.copy:
+    dest: /etc/default/keyboard
+    content: |
+      XKBMODEL="pc105"
+      XKBLAYOUT="be"
+      XKBVARIANT=""
+      XKBOPTIONS=""
+    mode: "0644"
+
+- name: Apply the keyboard layout (best-effort)
+  ansible.builtin.shell: "setupcon --force 2>/dev/null || true; command -v localectl >/dev/null 2>&1 && localectl set-x11-keymap be 2>/dev/null || true"
+  changed_when: false
+  failed_when: false
+
+# ---- Inbox-reader (:8899) for the GHOSTS "reply to mail" flow -------------------------------
+# The n8n reply flow calls GET http://<mail>:8899/?user=<addr> to fetch a real inbox email to
+# reply to; if it is down, every reply gets an empty inbox and is silently skipped. This tiny
+# helper reads the docker-mailserver maildirs directly and returns a random non-"Re:" message.
+# (Must be a role task: it is NOT part of docker-mailserver, so a rebuild otherwise loses it.)
+- name: Deploy the inbox-reader helper
+  ansible.builtin.copy:
+    src: inbox_reader.py
+    dest: /opt/gaky-inbox/inbox_reader.py
+    mode: "0755"
+
+- name: Install the inbox-reader service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/gaky-inbox-reader.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=GAKY inbox-reader (:8899) for the GHOSTS reply-to-mail flow
+      After=docker.service network.target
+
+      [Service]
+      ExecStart=/usr/bin/python3 /opt/gaky-inbox/inbox_reader.py
+      Restart=always
+      RestartSec=5
+
+      [Install]
+      WantedBy=multi-user.target
+
+- name: Enable + start the inbox-reader
+  ansible.builtin.systemd:
+    name: gaky-inbox-reader.service
+    enabled: true
+    state: started
+    daemon_reload: true

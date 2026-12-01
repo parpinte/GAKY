@@ -1,0 +1,22 @@
+---
+galaxy_info:
+  role_name: ludus_ipa_client
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Enrols a Linux host (Debian or Rocky/Alma) into the ipa.gaky.lab FreeIPA
+    realm with ipa-client-install: points DNS at the IPA server, installs the
+    client, joins, and enables home-dir creation. Idempotent.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions: [all]
+    - name: EL
+      versions: ["9"]
+  galaxy_tags:
+    - freeipa
+    - sssd
+    - identity
+    - ludus
+dependencies: []

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Support tickets</h1>
+<p><a class="btn" href="{{ url_for('tickets.ticket_new') }}">New ticket</a></p>
+<table class="tbl">
+  <tr><th>#</th><th>Subject</th><th>Status</th></tr>
+  {% for t in tickets %}
+  <tr><td><a href="{{ url_for('tickets.ticket_view', tid=t.id) }}">{{ t.id }}</a></td>
+      <td>{{ t.subject | safe }}</td><td>{{ t.status }}</td></tr>   {# stored XSS in subject #}
+  {% endfor %}
+</table>
+{% endblock %}

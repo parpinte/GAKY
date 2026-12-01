@@ -1,0 +1,6 @@
+{
+  "_comment": "Personas present in LIVE AD but missing from the roster artifacts (GAKY-config.json / GAKY-credentials-GOAD.xlsx). Captured via authoritative LDAP against mob-dc01 (10.12.10.13). g.longo group inferred from mob-ws-legacy01 + GG_Mobilia_Legacy; refresh with a live-AD pass if desired.",
+  "c.rizzo": {"domain": "mobilia.lab", "sam": "c.rizzo", "first": "Chiara", "surname": "Rizzo", "groups": ["GG_Mobilia_Board"], "title": "Mobilia Board Member"},
+  "r.galli": {"domain": "mobilia.lab", "sam": "r.galli", "first": "Roberto", "surname": "Galli", "groups": ["GG_Mobilia_Ops"], "title": "Mobilia Operations"},
+  "g.longo": {"domain": "mobilia.lab", "sam": "g.longo", "first": "Giulia", "surname": "Longo", "groups": ["GG_Mobilia_Legacy"], "title": "Mobilia Legacy Admin", "_group_inferred": true}
+}

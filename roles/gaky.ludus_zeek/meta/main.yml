@@ -1,0 +1,22 @@
+---
+galaxy_info:
+  role_name: ludus_zeek
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Installs Zeek NSM (OBS repo) on the SOC sensor, sniffing the router GRE mirror
+    interface, with JSON logging for the Elastic 'zeek' integration. Co-located with
+    Suricata on one sensor box reading the same mirrored traffic.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - zeek
+    - nsm
+    - ids
+    - soc
+    - ludus
+dependencies: []

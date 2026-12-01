@@ -1,0 +1,5 @@
+# Filebeat Suricata module - reads the IDS eve.json (alerts, flows, dns, http, tls).
+- module: suricata
+  eve:
+    enabled: true
+    var.paths: ["{{ beats_suricata_eve_path }}"]

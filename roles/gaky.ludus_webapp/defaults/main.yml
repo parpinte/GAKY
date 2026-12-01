@@ -1,0 +1,79 @@
+---
+# gaky.ludus_webapp - deploy the GAKY Furnishings deliberately-vulnerable Flask + MySQL
+# web target (docker compose) as a labeled attack surface for the range dataset.
+# The app is embedded in files/gaky (copied verbatim from gaky.zip).
+
+gaky_web_dir: /opt/gaky            # where the app is deployed on the box
+gaky_web_port: 5000               # port the storefront listens on (systemd/Flask)
+
+# Front the app with a plain-HTTP nginx reverse proxy on :80 so it is reachable at
+# http://web.gaky.eu/ (no :5000). DNS already points web/www/apex -> this box. nginx
+# passes X-Forwarded-For so the app still logs the real attacker src_ip. Lab-plain HTTP
+# on purpose (matches the insecure theme); set false to expose only :5000 directly.
+gaky_web_http_proxy: true
+gaky_web_server_names: "web.gaky.eu www.gaky.eu gaky.eu"   # names the :80 vhost answers for
+
+# Product imagery pulled from the internet at deploy (LoremFlickr = CC-licensed,
+# keyword-tagged Flickr photos). Filenames match the `image` column in schema.sql.
+gaky_web_product_images:
+  - { name: hero.png,   url: "https://loremflickr.com/1200/500/modern,office,interior" }
+  - { name: desk1.png,  url: "https://loremflickr.com/600/400/office,desk" }
+  - { name: desk2.png,  url: "https://loremflickr.com/600/400/computer,desk" }
+  - { name: desk3.png,  url: "https://loremflickr.com/600/400/standing,desk" }
+  - { name: chair1.png, url: "https://loremflickr.com/600/400/office,chair" }
+  - { name: chair2.png, url: "https://loremflickr.com/600/400/executive,chair" }
+  - { name: chair3.png, url: "https://loremflickr.com/600/400/ergonomic,chair" }
+  - { name: cab1.png,   url: "https://loremflickr.com/600/400/filing,cabinet" }
+  - { name: cab2.png,   url: "https://loremflickr.com/600/400/office,cabinet" }
+  - { name: lock1.png,  url: "https://loremflickr.com/600/400/locker" }
+  - { name: arm1.png,   url: "https://loremflickr.com/600/400/monitor,desk" }
+  - { name: part1.png,  url: "https://loremflickr.com/600/400/office,cubicle" }
+  - { name: sofa1.png,  url: "https://loremflickr.com/600/400/office,sofa" }
+  - { name: table1.png, url: "https://loremflickr.com/600/400/conference,table" }
+  - { name: shelf1.png, url: "https://loremflickr.com/600/400/bookshelf,office" }
+  - { name: lamp1.png,  url: "https://loremflickr.com/600/400/desk,lamp" }
+  - { name: board1.png, url: "https://loremflickr.com/600/400/whiteboard,office" }
+
+# Intentionally-insecure defaults baked into the app (LAB ONLY - do NOT harden):
+#   admin / Password123!  (app admin)   |   MySQL gaky / gakypass (root: rootpass)
+#   GAKY_DEBUG=1  -> Werkzeug console = RCE (on purpose, matches the vuln catalog)
+gaky_web_debug: "1"
+
+# Per-vulnerability toggles (1 = vulnerable path, 0 = hardened path for contrast telemetry).
+# Passed to the web container as env; leave all on for the full OWASP surface.
+gaky_web_vuln_toggles:
+  V_SQLI_LOGIN: "1"
+  V_SQLI_SEARCH: "1"
+  V_CMDI: "1"
+  V_LFI: "1"
+  V_UPLOAD: "1"
+  V_SSRF: "1"
+  V_IDOR: "1"
+  V_VPN_SQLI: "1"
+  V_VPN_IDOR: "1"
+  V_VPN_OPEN: "1"
+
+# ---- Planted attacker loot (deliberate LAB weakness; drives the web -> AD chain) ----
+# The web foothold (SQLi dumps the DB / RCE reads the files) must leak ONLY weak-password,
+# NON-privileged domain users, so privilege escalation via the planted AD weaknesses
+# (Kerberoast svc_sql / AS-REP svc_web / svc_backup / dormant backup_admin) is MANDATORY
+# to reach Domain Admin. No admin, service, LDAP-bind, helpdesk-RDP or source-repo cred here.
+gaky_web_plant_loot: true
+
+# Leaked accounts = 1 HR + 1 Finance weak user (real gaky.lab passwords, users.csv tag=weak).
+# Each reaches only its own dept share (\\DC01\HR / \\DC01\Finance); neither is admin.
+gaky_web_loot_creds:
+  - { username: hfischer,  password: "Summer2026", email: "hfischer@gaky.eu",  role: "HR Specialist", domain: "gaky.lab", notes: "AD login - HR portal migration" }
+  - { username: nbensalah, password: "Password1",  email: "nbensalah@gaky.eu", role: "Accountant",     domain: "gaky.lab", notes: "AD login - finance export tool" }
+
+# DB load target (compose project 'gaky' publishes service 'db' from image mysql:8.0).
+gaky_web_db_name: gaky
+gaky_web_db_user: gaky
+gaky_web_db_pass: gakypass
+gaky_web_mysql_root_pw: rootpass
+gaky_web_dc_ip: "10.12.10.11"        # DC01, shown in app_config/README as an auth/recon target
+
+# Optional: path (on the Ansible control node) to the REAL client profile pulled
+# from the vpn box (/etc/openvpn/client/gaky.ovpn). If set, it is dropped into the
+# portal so downloaded profiles actually connect; if empty a lab placeholder is served.
+gaky_web_vpn_ovpn_src: ""

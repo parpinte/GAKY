@@ -1,0 +1,53 @@
+---
+# rsyslog REQUIRED: the system integration reads /var/log/syslog + /var/log/auth.log.
+# Debian-12 servers already have it; install is idempotent and covers journald-only boxes.
+- name: Install prerequisites (tar, curl, rsyslog)
+  ansible.builtin.apt:
+    name: [tar, curl, ca-certificates, rsyslog]
+    state: present
+    update_cache: true
+
+- name: Ensure rsyslog is running (creates /var/log/syslog + auth.log)
+  ansible.builtin.systemd:
+    name: rsyslog
+    state: started
+    enabled: true
+
+- name: Check whether the Elastic Agent is already installed (idempotency)
+  ansible.builtin.stat:
+    path: /opt/Elastic/Agent/elastic-agent
+  register: ea_installed
+
+- name: Download + extract + enroll the Elastic Agent (Fleet-managed)
+  when: not ea_installed.stat.exists
+  block:
+    - name: Download the Elastic Agent tarball
+      ansible.builtin.get_url:
+        url: "{{ elastic_agent_linux_tar_url }}"
+        dest: "/tmp/elastic-agent-{{ fleet_agent_version }}.tar.gz"
+        mode: "0644"
+
+    - name: Extract the Elastic Agent
+      ansible.builtin.unarchive:
+        src: "/tmp/elastic-agent-{{ fleet_agent_version }}.tar.gz"
+        dest: /tmp
+        remote_src: true
+        creates: "/tmp/elastic-agent-{{ fleet_agent_version }}-linux-x86_64/elastic-agent"
+
+    # install --url/--enrollment-token enrolls to Fleet Server; --insecure because the lab
+    # Fleet Server speaks plain HTTP. Installs to /opt/Elastic/Agent + a systemd service.
+    - name: Install + enroll the Elastic Agent (Fleet-managed)
+      ansible.builtin.command:
+        cmd: >-
+          ./elastic-agent install --url={{ fleet_url }}
+          --enrollment-token={{ fleet_enrollment_token }}
+          --insecure --force --non-interactive
+        chdir: "/tmp/elastic-agent-{{ fleet_agent_version }}-linux-x86_64"
+      register: ea_enroll_linux
+
+- name: Ensure the Elastic Agent service is enabled + running
+  ansible.builtin.systemd:
+    name: elastic-agent
+    state: started
+    enabled: true
+  failed_when: false

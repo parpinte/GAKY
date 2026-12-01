@@ -1,0 +1,2323 @@
+# Re-themed Ludus-native GOAD (Bad Sector Labs) — client-deployable.
+# Preserves GOAD's full graph (ACLs, delegation, AS-REP, ADCS ESCs, MSSQL,
+# LAPS, gMSA, forest trust, GPO, misconfigs) with GAKY names via custom mode.
+# Pass 2 (SMB shares / planted files / IIS webdav) not yet included.
+# Prereqs (client-side):
+#   ludus ansible collection add badsectorlabs.ludus_windows_utils
+#   ludus ansible role add badsectorlabs.ludus_adcs
+#   ludus ansible role add badsectorlabs.ludus_mssql
+ludus:
+- vm_name: '{{ range_id }}-DC01'
+  hostname: hq-dc01
+  template: win2022-server-x64-template
+  vlan: 10
+  ip_last_octet: 10
+  ram_gb: 8
+  cpus: 4
+  windows:
+    sysprep: false
+    gpos:
+    - disable_defender
+  domain:
+    fqdn: gaky.lab
+    role: primary-dc
+  roles:
+  - gaky.ludus_timesync
+  - gaky.ludus_dns_conditional_forwarder
+  - gaky.ludus_keyboard
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_password_policy
+  - name: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_misconfigs
+    # Degrade the parent (SMB signing off, firewall changes) only AFTER the mfg
+    # child domain has promoted — a child DC replicates SYSVOL/NTDS from the parent
+    # over SMB, so a signing-disabled parent reproducibly breaks the promotion
+    # ("DCPromo exited with 54/77"). This forces child-promote-into-pristine-parent.
+    depends_on:
+    - vm_name: '{{ range_id }}-DC02'
+      role: gaky.ludus_child_domain
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_forest_trust
+    depends_on:
+    - vm_name: '{{ range_id }}-DC03'
+      role: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_acls
+    depends_on:
+    - vm_name: '{{ range_id }}-DC03'
+      role: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  # Department SMB shares + group-aware H: logon script (runs AFTER AD content exists).
+  - name: gaky.ludus_dept_shares
+    depends_on:
+    - vm_name: '{{ range_id }}-DC01'
+      role: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  role_vars:
+    ludus_password_policy_mode: goad
+    ludus_ad_content_mode: custom
+    ludus_ad_acl_mode: custom
+    ludus_misconfigs_mode: custom
+    dept_shares:
+    - { name: HR,         group: GG_HR }
+    - { name: Finance,    group: GG_Finance }
+    - { name: Dev,        group: GG_Dev }
+    - { name: IT,         group: GG_IT }
+    - { name: Helpdesk,   group: GG_Helpdesk }
+    - { name: SOC,        group: GG_SOC }
+    - { name: Management, group: GG_Mgmt }
+    - { name: Executive,  group: GG_Executives }
+    ludus_ad_acl_become_user: GAKY\domainadmin
+    ludus_ad_acl_become_password: password
+    ludus_trust_partner_domain: mobilia.lab
+    ludus_trust_partner_dc_ip: 10.{{ range_second_octet }}.10.13
+    ludus_dns_forward_zone: mobilia.lab
+    ludus_dns_forward_server: 10.{{ range_second_octet }}.10.13
+    ludus_enable_sid_history: true
+    ludus_cross_domain_group_members:
+    - group: GG_Mobilia_Support
+      members:
+      - mobilia.lab\d.ricci
+    ludus_users:
+    - name: g.dubois
+      firstname: Georges
+      surname: Dubois
+      password: Brussels#Fin1
+      description: Finance Director
+      city: Brussels
+      path: OU=Executive,DC=gaky,DC=lab
+      groups:
+      - GG_Finance_Board
+      password_never_expires: true
+    - name: p.laurent
+      firstname: Pierre
+      surname: Laurent
+      password: sophie
+      description: Financial Controller
+      city: Brussels
+      path: OU=Executive,DC=gaky,DC=lab
+      groups:
+      - GG_Finance_Board
+      password_never_expires: true
+    - name: c.vandamme
+      firstname: Claire
+      surname: Vandamme
+      password: ilovepierre
+      description: Finance VP
+      city: Brussels
+      path: OU=Executive,DC=gaky,DC=lab
+      groups:
+      - GG_Finance_Board
+      - GG_Executives
+      - Domain Admins
+      - GG_IT_Steering
+      password_never_expires: true
+    - name: t.moreau
+      firstname: Thomas
+      surname: Moreau
+      password: Wine&Books3
+      description: Financial Analyst
+      city: Brussels
+      path: OU=Finance,DC=gaky,DC=lab
+      groups:
+      - GG_Finance_Board
+      password_never_expires: true
+    - name: r.beckers
+      firstname: Robert
+      surname: Beckers
+      password: iamtheceoofgaky
+      description: Chief Executive Officer
+      city: Brussels
+      path: OU=Executive,DC=gaky,DC=lab
+      groups:
+      - GG_Executives
+      - Domain Admins
+      - GG_IT_Steering
+      - Protected Users
+      password_never_expires: true
+    - name: j.beckers
+      firstname: Julien
+      surname: Beckers
+      password: killer1lion
+      description: Sales Lead
+      city: Brussels
+      path: OU=Executive,DC=gaky,DC=lab
+      groups:
+      - GG_Executives
+      - GG_Finance_Board
+      password_never_expires: true
+    - name: r.declercq
+      firstname: Renaud
+      surname: Declercq
+      password: lena.laurent
+      description: Marketing Director
+      city: Brussels
+      path: OU=Executive,DC=gaky,DC=lab
+      groups:
+      - GG_Executives
+      - GG_IT_Steering
+      password_never_expires: true
+    - name: s.declercq
+      firstname: Stefan
+      surname: Declercq
+      password: Str0ngh0ld
+      description: Chief Operating Officer
+      city: Brussels
+      path: OU=Executive,DC=gaky,DC=lab
+      groups:
+      - GG_Executives
+      - GG_IT_Steering
+      password_never_expires: true
+    - name: p.baudoin
+      firstname: Philippe
+      surname: Baudoin
+      password: '@littlebank@'
+      description: Business Development
+      city: Brussels
+      path: OU=Executive,DC=gaky,DC=lab
+      groups:
+      - GG_IT_Steering
+      password_never_expires: true
+    - name: v.leroy
+      firstname: Victor
+      surname: Leroy
+      password: _Wh1sper_$
+      description: Head of IT Security
+      city: Brussels
+      path: OU=Executive,DC=gaky,DC=lab
+      groups:
+      - GG_IT_Steering
+      password_never_expires: true
+    - name: m.peeters
+      firstname: Marc
+      surname: Peeters
+      password: MasterOfSystems
+      description: IT Systems Elder
+      city: Brussels
+      path: OU=Executive,DC=gaky,DC=lab
+      groups:
+      - GG_IT_Steering
+      password_never_expires: true
+    - name: kbouazizi
+      firstname: Karim
+      surname: Bouazizi
+      password: Jq4$Rm8_Lp2v
+      description: IT Manager
+      city: Brussels
+      path: OU=IT,DC=gaky,DC=lab
+      groups:
+      - GG_IT
+      password_never_expires: true
+    - name: snguyen
+      firstname: Sophie
+      surname: Nguyen
+      password: Tz9!Wb3xKe6r
+      description: Systems Administrator
+      city: Brussels
+      path: OU=IT,DC=gaky,DC=lab
+      groups:
+      - GG_IT
+      password_never_expires: true
+    - name: mwebb
+      firstname: Marcus
+      surname: Webb
+      password: Vn2#Hs7qUa4m
+      description: Network Administrator
+      city: Brussels
+      path: OU=IT,DC=gaky,DC=lab
+      groups:
+      - GG_IT
+      password_never_expires: true
+    - name: lhaddad
+      firstname: Leila
+      surname: Haddad
+      password: Gk8&Pd5zTr1w
+      description: Helpdesk Lead - Domain Admin
+      city: Brussels
+      path: OU=Helpdesk,DC=gaky,DC=lab
+      groups:
+      - GG_Helpdesk
+      - Domain Admins
+      password_never_expires: true
+    - name: trivera
+      firstname: Tomas
+      surname: Rivera
+      password: Bf3$Nc9yLm7k
+      description: Helpdesk Technician - workstation admin
+      city: Brussels
+      path: OU=Helpdesk,DC=gaky,DC=lab
+      groups:
+      - GG_Helpdesk
+      - GG_WorkstationAdmins
+      password_never_expires: true
+    - name: atrabelsi
+      firstname: Amira
+      surname: Trabelsi
+      password: Hd6!Rq2vXo8p
+      description: HR Director
+      city: Brussels
+      path: OU=HR,DC=gaky,DC=lab
+      groups:
+      - GG_HR
+      password_never_expires: true
+    - name: hfischer
+      firstname: Hannah
+      surname: Fischer
+      password: Summer2026
+      description: HR Specialist
+      city: Brussels
+      path: OU=HR,DC=gaky,DC=lab
+      groups:
+      - GG_HR
+      password_never_expires: true
+    - name: ygharbi
+      firstname: Youssef
+      surname: Gharbi
+      password: Wm4#Kt7bYs2n
+      description: Recruiter
+      city: Brussels
+      path: OU=HR,DC=gaky,DC=lab
+      groups:
+      - GG_HR
+      password_never_expires: true
+    - name: goconnor
+      firstname: Grace
+      surname: OConnor
+      password: Zp9$Lc3xRj6d
+      description: HR Coordinator
+      city: Brussels
+      path: OU=HR,DC=gaky,DC=lab
+      groups:
+      - GG_HR
+      password_never_expires: true
+    - name: fzahra
+      firstname: Fatima
+      surname: Zahra
+      password: Qs2!Vb8mHn5t
+      description: Payroll Specialist
+      city: Brussels
+      path: OU=HR,DC=gaky,DC=lab
+      groups:
+      - GG_HR
+      password_never_expires: true
+    - name: dkim
+      firstname: Daniel
+      surname: Kim
+      password: Rk7&Wd4zPl9c
+      description: Chief Financial Officer
+      city: Brussels
+      path: OU=Finance,DC=gaky,DC=lab
+      groups:
+      - GG_Finance
+      password_never_expires: true
+    - name: nbensalah
+      firstname: Nadia
+      surname: Ben Salah
+      password: Password1
+      description: Accountant
+      city: Brussels
+      path: OU=Finance,DC=gaky,DC=lab
+      groups:
+      - GG_Finance
+      password_never_expires: true
+    - name: rklein
+      firstname: Robert
+      surname: Klein
+      password: Xn3$Tq6vKm8b
+      description: Financial Analyst
+      city: Brussels
+      path: OU=Finance,DC=gaky,DC=lab
+      groups:
+      - GG_Finance
+      password_never_expires: true
+    - name: mchen
+      firstname: Mei
+      surname: Chen
+      password: Lp5!Rc9yWs2d
+      description: Accounts Payable Clerk
+      city: Brussels
+      path: OU=Finance,DC=gaky,DC=lab
+      groups:
+      - GG_Finance
+      password_never_expires: true
+    - name: ochaabane
+      firstname: Omar
+      surname: Chaabane
+      password: Hb8#Nk4xVt6m
+      description: Accounts Receivable Clerk
+      city: Brussels
+      path: OU=Finance,DC=gaky,DC=lab
+      groups:
+      - GG_Finance
+      password_never_expires: true
+    - name: apetrov
+      firstname: Alex
+      surname: Petrov
+      password: Vd2&Rq7zLp9c
+      description: Lead Developer
+      city: Brussels
+      path: OU=Dev,DC=gaky,DC=lab
+      groups:
+      - GG_Dev
+      password_never_expires: true
+    - name: psharma
+      firstname: Priya
+      surname: Sharma
+      password: Tm6!Wb3xKn8r
+      description: Backend Developer
+      city: Brussels
+      path: OU=Dev,DC=gaky,DC=lab
+      groups:
+      - GG_Dev
+      password_never_expires: true
+    - name: lmoreau
+      firstname: Lucas
+      surname: Moreau
+      password: gaky123
+      description: Frontend Developer
+      city: Brussels
+      path: OU=Dev,DC=gaky,DC=lab
+      groups:
+      - GG_Dev
+      password_never_expires: true
+    - name: ikacem
+      firstname: Ines
+      surname: Kacem
+      password: Zk9$Ht4vRm2p
+      description: DevOps Engineer
+      city: Brussels
+      path: OU=Dev,DC=gaky,DC=lab
+      groups:
+      - GG_Dev
+      password_never_expires: true
+    - name: jberg
+      firstname: Jonas
+      surname: Berg
+      password: Qn5#Lc8yWt6b
+      description: QA Engineer
+      city: Brussels
+      path: OU=Dev,DC=gaky,DC=lab
+      groups:
+      - GG_Dev
+      password_never_expires: true
+    - name: dcohen
+      firstname: David
+      surname: Cohen
+      password: Rp3!Vd7xKm9c
+      description: SOC Analyst
+      city: Brussels
+      path: OU=SOC,DC=gaky,DC=lab
+      groups:
+      - GG_SOC
+      password_never_expires: true
+    - name: rmansour
+      firstname: Rania
+      surname: Mansour
+      password: Welcome1
+      description: SOC Analyst
+      city: Brussels
+      path: OU=SOC,DC=gaky,DC=lab
+      groups:
+      - GG_SOC
+      password_never_expires: true
+    - name: kwright
+      firstname: Kevin
+      surname: Wright
+      password: Hn6&Tq2zLp8b
+      description: Threat Hunter
+      city: Brussels
+      path: OU=SOC,DC=gaky,DC=lab
+      groups:
+      - GG_SOC
+      password_never_expires: true
+    - name: irossi
+      firstname: Isabella
+      surname: Rossi
+      password: P@ssw0rd
+      description: Chief Executive Officer
+      city: Brussels
+      path: OU=Management,DC=gaky,DC=lab
+      groups:
+      - GG_Mgmt
+      password_never_expires: true
+    - name: abelhaj
+      firstname: Ahmed
+      surname: Belhaj
+      password: Wk4$Rc9yNm6t
+      description: Operations Director
+      city: Brussels
+      path: OU=Management,DC=gaky,DC=lab
+      groups:
+      - GG_Mgmt
+      password_never_expires: true
+    - name: svc_sql
+      firstname: svc
+      surname: sql
+      password: Summer2021
+      description: SQL Server service account
+      city: Brussels
+      # CN=Users (not OU=IT): the bulk_ad_content "Set SPNs" task looks up the
+      # user by name in the default Users container only, so an SPN user placed
+      # in a custom OU silently fails to get its SPN (Kerberoast primitive lost).
+      path: CN=Users,DC=gaky,DC=lab
+      groups:
+      - GG_IT
+      password_never_expires: true
+      spns:
+      - MSSQLSvc/sql.gaky.lab:1433
+    - name: svc_web
+      firstname: svc
+      surname: web
+      password: Spr1ng2026
+      description: IIS web app service account
+      city: Brussels
+      path: OU=IT,DC=gaky,DC=lab
+      groups:
+      - GG_IT
+      password_never_expires: true
+      doesnotrequirepreauth: true
+    - name: svc_scan
+      firstname: svc
+      surname: scan
+      password: Sc@nP@ss2026!
+      description: Scanner svc - pwd is Sc@nP@ss2026!
+      city: Brussels
+      path: OU=IT,DC=gaky,DC=lab
+      groups:
+      - GG_IT
+      password_never_expires: true
+    - name: backup_admin
+      firstname: backup
+      surname: admin
+      password: Dorm@ntAcct2019!
+      description: Legacy backup admin (dormant)
+      city: Brussels
+      path: OU=IT,DC=gaky,DC=lab
+      groups:
+      - Domain Admins
+      password_never_expires: true
+    - name: svc_wksadmin
+      firstname: svc
+      surname: wksadmin
+      password: Wks@dminGaky2026!
+      description: Workstation local-admin svc
+      city: Brussels
+      path: OU=IT,DC=gaky,DC=lab
+      groups:
+      - GG_WorkstationAdmins
+      password_never_expires: true
+    ludus_groups:
+      global:
+      - name: GG_Finance_Board
+        managed_by: g.dubois
+        path: OU=Finance,DC=gaky,DC=lab
+      - name: GG_Executives
+        managed_by: r.beckers
+        path: OU=Executive,DC=gaky,DC=lab
+      - name: GG_IT_Steering
+        path: OU=IT,DC=gaky,DC=lab
+      - name: GG_Project_Phoenix
+        path: OU=IT,DC=gaky,DC=lab
+      - name: GG_Physical_Security
+        path: OU=IT,DC=gaky,DC=lab
+      - name: GG_Privileged_Access
+        path: OU=IT,DC=gaky,DC=lab
+      - name: GG_HR
+        path: OU=IT,DC=gaky,DC=lab
+      - name: GG_Finance
+        path: OU=IT,DC=gaky,DC=lab
+      - name: GG_Dev
+        path: OU=IT,DC=gaky,DC=lab
+      - name: GG_IT
+        path: OU=IT,DC=gaky,DC=lab
+      - name: GG_Helpdesk
+        path: OU=IT,DC=gaky,DC=lab
+      - name: GG_SOC
+        path: OU=IT,DC=gaky,DC=lab
+      - name: GG_Mgmt
+        path: OU=IT,DC=gaky,DC=lab
+      - name: GG_WorkstationAdmins
+        path: OU=IT,DC=gaky,DC=lab
+      domainlocal:
+      - name: GG_Mobilia_Support
+        path: CN=Users,DC=gaky,DC=lab
+      universal: []
+    ludus_organisation_units:
+    - name: Legal
+      path: DC=gaky,DC=lab
+    - name: Procurement
+      path: DC=gaky,DC=lab
+    - name: Logistics
+      path: DC=gaky,DC=lab
+    - name: Executive
+      path: DC=gaky,DC=lab
+    - name: Sales
+      path: DC=gaky,DC=lab
+    - name: Finance
+      path: DC=gaky,DC=lab
+    - name: Marketing
+      path: DC=gaky,DC=lab
+    - name: RnD
+      path: DC=gaky,DC=lab
+    - name: HR
+      path: DC=gaky,DC=lab
+    - name: Dev
+      path: DC=gaky,DC=lab
+    - name: IT
+      path: DC=gaky,DC=lab
+    - name: Helpdesk
+      path: DC=gaky,DC=lab
+    - name: SOC
+      path: DC=gaky,DC=lab
+    - name: Management
+      path: DC=gaky,DC=lab
+    ludus_ad_acl_entries:
+    - principal: g.dubois
+      target: p.laurent
+      right: Ext-User-Force-Change-Password
+      target_type: user
+    - principal: p.laurent
+      target: j.beckers
+      right: GenericWrite
+      target_type: user
+    - principal: j.beckers
+      target: t.moreau
+      right: WriteDacl
+      target_type: user
+    - principal: t.moreau
+      target: GG_IT_Steering
+      right: Ext-Self-Self-Membership
+      target_type: group
+    - principal: GG_IT_Steering
+      target: GG_Project_Phoenix
+      right: Ext-Write-Self-Membership
+      target_type: group
+    - principal: GG_Project_Phoenix
+      target: GG_Physical_Security
+      right: WriteOwner
+      target_type: group
+    - principal: GG_Physical_Security
+      target: s.declercq
+      right: GenericAll
+      target_type: user
+    - principal: s.declercq
+      target: hq-dc01$
+      right: GenericAll
+      target_type: computer
+    - principal: GG_Mobilia_Support
+      target: hq-dc01$
+      right: GenericAll
+      target_type: computer
+    - principal: v.leroy
+      target: Domain Admins
+      right: GenericAll
+      target_type: group
+    - principal: v.leroy
+      target: CN=AdminSDHolder,CN=System,DC=gaky,DC=lab
+      right: GenericAll
+      target_type: container
+    - principal: r.declercq
+      target: OU=Executive,DC=gaky,DC=lab
+      right: WriteDacl
+      target_type: ou
+    ludus_firewall_disabled: true
+    ludus_smb_signing_disabled: true
+    ludus_print_spooler_enabled: true
+    ludus_webclient_enabled: true
+    ludus_adcs_esc10_kdc: true
+    ludus_autologon_enabled: true
+    ludus_autologon_user: lhaddad
+    ludus_autologon_password: Gk8&Pd5zTr1w
+    ludus_autologon_domain: GAKY
+    # AS-REP roast: the inline `doesnotrequirepreauth: true` on svc_web (in the
+    # bulk_ad_content user list) is NOT honored by that role — the DONT_REQ_PREAUTH
+    # flag is only set via this misconfigs list (as done for mfg/mobilia).
+    ludus_asrep_roast_users:
+    - name: svc_web
+      domain: gaky.lab
+    ludus_account_not_delegated:
+    - name: r.declercq
+      domain: gaky.lab
+    ludus_local_groups:
+    - group: Administrators
+      members:
+      - GAKY\r.beckers
+      - GAKY\c.vandamme
+      - GAKY\GG_Privileged_Access
+    - group: Remote Desktop Users
+      members:
+      - GAKY\GG_IT_Steering
+      - GAKY\GG_Executives
+- vm_name: '{{ range_id }}-DC02'
+  hostname: mfg-dc01
+  # win2016 (NOT win2022) on purpose — same fix class as mob-dc01 (Issue 1 SID
+  # collision). mfg.gaky.lab's domain SID is derived from THIS DC's machine SID;
+  # cloned from win2022 it equals gaky.lab's (DC01) template SID -> child promotion
+  # fails 1356 "SID already in use in the Forest" (DCPromo exit 54). win2016 is a
+  # distinct template lineage from both DC01 (win2022) and DC03 (win2019), so mfg,
+  # gaky.lab and mobilia.lab all get unique domain SIDs. Ludus 2.1.2 sysprep can't
+  # regenerate the SID (Edge AppX blocks /generalize), so a distinct template is
+  # the only reliable fix. win2016 == WinThreshold FL, native for this forest.
+  template: win2016-server-x64-template
+  vlan: 10
+  ip_last_octet: 11
+  ram_gb: 8
+  cpus: 4
+  windows:
+    sysprep: true
+  roles:
+  - gaky.ludus_timesync
+  - gaky.ludus_dns_conditional_forwarder
+  - gaky.ludus_keyboard
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - name: gaky.ludus_child_domain
+    # Forked from badsectorlabs ludus_child_domain: hardened parent-readiness gate
+    # (RPC/LDAP/DC-locator/SRV) + retry on promotion. Wait for the parent's base AD
+    # content so we promote into a fully-stood-up (and, per DC01 misconfigs
+    # depends_on above, still-pristine) gaky.lab.
+    depends_on:
+    - vm_name: '{{ range_id }}-DC01'
+      role: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_password_policy
+  - name: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_misconfigs
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_anonymous_rpc
+    depends_on:
+    - vm_name: '{{ range_id }}-SRV02'
+      role: badsectorlabs.ludus_windows_utils.ludus_child_domain_join
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_acls
+    depends_on:
+    - vm_name: '{{ range_id }}-SRV02'
+      role: badsectorlabs.ludus_windows_utils.ludus_child_domain_join
+  # Department SMB shares + group-aware H: logon script for mfg.gaky.lab (after AD content).
+  - name: gaky.ludus_dept_shares
+    depends_on:
+    - vm_name: '{{ range_id }}-DC02'
+      role: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  role_vars:
+    ludus_child_domain_fqdn: mfg.gaky.lab
+    ludus_parent_domain_fqdn: gaky.lab
+    dept_shares:
+    - { name: PlantOps,         group: GG_Plant_Ops }
+    - { name: PlantSecurity,    group: GG_Plant_Security }
+    - { name: PlantMaintenance, group: GG_Plant_Maintenance }
+    ludus_parent_dc_ip: 10.{{ range_second_octet }}.10.10
+    # Create the NS delegation in the parent gaky.lab zone (GOAD-faithful default).
+    # Safe now that the child promotes into a pristine parent (see DC01 misconfigs
+    # depends_on) with a hardened readiness gate. Fallback if the delegation write
+    # flakes: set false + add a conditional forwarder mfg.gaky.lab -> .11 on DC01.
+    ludus_create_dns_delegation: true
+    ludus_password_policy_mode: goad
+    ludus_ad_content_mode: custom
+    ludus_ad_acl_mode: custom
+    ludus_misconfigs_mode: custom
+    ludus_ad_acl_become_user: MFG\e.hamdi
+    ludus_ad_acl_become_password: FabP3aceAndHonor!
+    ludus_users:
+    - name: a.jelassi
+      firstname: Amine
+      surname: Jelassi
+      password: Aiguille1
+      description: Plant Technician
+      city: Tunis
+      path: CN=Users,DC=mfg,DC=gaky,DC=lab
+      groups:
+      - GG_Plant_Ops
+      password_never_expires: true
+    - name: e.hamdi
+      firstname: Elyes
+      surname: Hamdi
+      password: FabP3aceAndHonor!
+      description: Plant Manager
+      city: Tunis
+      path: CN=Users,DC=mfg,DC=gaky,DC=lab
+      groups:
+      - GG_Plant_Ops
+      - Domain Admins
+      password_never_expires: true
+    - name: c.gharbi
+      firstname: Chiraz
+      surname: Gharbi
+      password: amine.rami.sarra
+      description: Plant HR Officer
+      city: Tunis
+      path: CN=Users,DC=mfg,DC=gaky,DC=lab
+      groups:
+      - GG_Plant_Ops
+      password_never_expires: true
+    - name: r.mabrouk
+      firstname: Rami
+      surname: Mabrouk
+      password: prodwolfy
+      description: Shift Supervisor
+      city: Tunis
+      path: CN=Users,DC=mfg,DC=gaky,DC=lab
+      groups:
+      - GG_Plant_Ops
+      password_never_expires: true
+    - name: s.brahim
+      firstname: Sarra
+      surname: Brahim
+      password: 345prodline
+      description: QA Operator
+      city: Tunis
+      path: CN=Users,DC=mfg,DC=gaky,DC=lab
+      groups:
+      - GG_Plant_Ops
+      password_never_expires: true
+      spns:
+      - HTTP/mfg-app.mfg.gaky.lab
+    - name: b.khelil
+      firstname: Bilel
+      surname: Khelil
+      password: iseemachines
+      description: Maintenance Technician
+      city: Tunis
+      path: CN=Users,DC=mfg,DC=gaky,DC=lab
+      groups:
+      - GG_Plant_Ops
+      password_never_expires: true
+    - name: r.aouini
+      firstname: Rayen
+      surname: Aouini
+      password: Plant2022
+      description: Junior Operator
+      city: Tunis
+      path: CN=Users,DC=mfg,DC=gaky,DC=lab
+      groups:
+      - GG_Plant_Ops
+      password_never_expires: true
+    - name: h.douiri
+      firstname: Hedi
+      surname: Douiri
+      password: hedi
+      description: Warehouse Hand
+      city: Tunis
+      path: CN=Users,DC=mfg,DC=gaky,DC=lab
+      groups:
+      - GG_Plant_Ops
+      password_never_expires: true
+    - name: j.nasr
+      firstname: Jaafar
+      surname: Nasr
+      password: iknowmachines
+      description: Line Engineer
+      city: Tunis
+      path: CN=Users,DC=mfg,DC=gaky,DC=lab
+      groups:
+      - GG_Plant_Ops
+      - GG_Plant_Security
+      password_never_expires: true
+      spns:
+      - HTTP/mfg-share.mfg.gaky.lab
+    - name: s.tlili
+      firstname: Skander
+      surname: Tlili
+      password: Furnace1
+      description: 'Process Engineer (Password : Furnace1)'
+      city: Tunis
+      path: CN=Users,DC=mfg,DC=gaky,DC=lab
+      groups:
+      - GG_Plant_Security
+      password_never_expires: true
+    - name: j.mansouri
+      firstname: Jalel
+      surname: Mansouri
+      password: _L0ngT00l_
+      description: Maintenance Lead
+      city: Tunis
+      path: CN=Users,DC=mfg,DC=gaky,DC=lab
+      groups:
+      - GG_Plant_Security
+      - GG_Plant_Maintenance
+      password_never_expires: true
+    - name: svc_mes_sql
+      firstname: sql
+      surname: service
+      password: YouWillNotKerber0astMES
+      description: MES SQL service
+      city: '-'
+      path: CN=Users,DC=mfg,DC=gaky,DC=lab
+      groups: []
+      password_never_expires: true
+      spns:
+      - MSSQLSvc/mfg-mes01.mfg.gaky.lab:1433
+      - MSSQLSvc/mfg-mes01.mfg.gaky.lab
+    ludus_groups:
+      global:
+      - name: GG_Plant_Ops
+        managed_by: e.hamdi
+        path: CN=Users,DC=mfg,DC=gaky,DC=lab
+      - name: GG_Plant_Security
+        managed_by: j.mansouri
+        path: CN=Users,DC=mfg,DC=gaky,DC=lab
+      - name: GG_Plant_Maintenance
+        managed_by: j.mansouri
+        path: CN=Users,DC=mfg,DC=gaky,DC=lab
+      domainlocal:
+      - name: GG_Group_Integration
+        path: CN=Users,DC=mfg,DC=gaky,DC=lab
+      universal: []
+    ludus_organisation_units: []
+    ludus_ad_acl_entries:
+    - principal: NT AUTHORITY\ANONYMOUS LOGON
+      target: DC=mfg,DC=gaky,DC=lab
+      right: ReadProperty
+      target_type: user
+      well_known: true
+    - principal: NT AUTHORITY\ANONYMOUS LOGON
+      target: DC=mfg,DC=gaky,DC=lab
+      right: GenericExecute
+      target_type: user
+      well_known: true
+    ludus_firewall_disabled: true
+    ludus_smb_signing_disabled: true
+    ludus_llmnr_enabled: true
+    ludus_nbt_ns_enabled: true
+    ludus_print_spooler_enabled: true
+    ludus_webclient_enabled: true
+    ludus_local_groups:
+    - group: Administrators
+      members:
+      - MFG\e.hamdi
+      - MFG\c.gharbi
+      - MFG\r.mabrouk
+    - group: Remote Desktop Users
+      members:
+      - MFG\GG_Plant_Ops
+    ludus_credential_manager_entries:
+    - target: TERMSRV/mfg-mes01
+      username: MFG\r.mabrouk
+      password: prodwolfy
+    ludus_asrep_roast_users:
+    - name: b.khelil
+      domain: mfg.gaky.lab
+    ludus_unconstrained_delegation_users:
+    - name: s.brahim
+      domain: mfg.gaky.lab
+    ludus_constrained_delegation_any:
+    - name: j.nasr
+      domain: mfg.gaky.lab
+      spns:
+      - CIFS/mfg-dc01.mfg.gaky.lab
+      allowed_to_delegate:
+      - CIFS/mfg-dc01.mfg.gaky.lab
+      - CIFS/mfg-dc01
+    ludus_constrained_delegation_kerb_only:
+    - name: MFG-MES01$
+      domain: mfg.gaky.lab
+      type: computer
+      spns:
+      - HTTP/mfg-dc01.mfg.gaky.lab
+      allowed_to_delegate:
+      - HTTP/mfg-dc01.mfg.gaky.lab
+      - HTTP/mfg-dc01
+    ludus_scheduled_tasks:
+    - name: ntlm_relay_bot
+      description: Simulates NTLM authentication to mob-dc01 share
+      user: MFG\e.hamdi
+      password: FabP3aceAndHonor!
+      command: cmd.exe
+      arguments: /c powershell -Command "New-PSDrive -Name X -PSProvider FileSystem -Root \\\\mob-dc01\\Private
+        -ErrorAction SilentlyContinue"
+      repeat_interval: PT5M
+    - name: rdp_bot
+      description: RDP connection simulation bot
+      user: MFG\r.mabrouk
+      password: prodwolfy
+      command: powershell.exe
+      arguments: -ExecutionPolicy Bypass -File C:\setup\bot_rdp.ps1
+      repeat_interval: PT1M
+    - name: responder_bot
+      description: Simulates NTLM authentication to mob-erp01 share
+      user: MFG\r.mabrouk
+      password: prodwolfy
+      command: cmd.exe
+      arguments: /c powershell -Command "New-PSDrive -Name Y -PSProvider FileSystem -Root \\\\mob-erp01\\private
+        -ErrorAction SilentlyContinue"
+      repeat_interval: PT2M
+    ludus_autologon_enabled: true
+    ludus_autologon_user: e.hamdi
+    ludus_autologon_password: FabP3aceAndHonor!
+    ludus_autologon_domain: MFG
+    ludus_gpo_abuse_enabled: true
+    ludus_gpo_name: GG_Plant_OpsWallpaper
+    ludus_gpo_link_target: DC=mfg,DC=gaky,DC=lab
+    ludus_gpo_editors:
+    - name: s.tlili
+      permission: GpoEditDeleteModifySecurity
+- vm_name: '{{ range_id }}-SRV02'
+  hostname: mfg-mes01
+  template: win2022-server-x64-template
+  vlan: 10
+  ip_last_octet: 12
+  ram_gb: 6
+  cpus: 2
+  windows:
+    sysprep: true
+  roles:
+  - gaky.ludus_timesync
+  - gaky.ludus_keyboard
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - gaky.ludus_iis_upload          # GOAD Castelblack-style vulnerable IIS file-upload
+  - name: badsectorlabs.ludus_windows_utils.ludus_child_domain_join
+    depends_on:
+    - vm_name: '{{ range_id }}-DC02'
+      role: badsectorlabs.ludus_windows_utils.ludus_ad_misconfigs
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_misconfigs
+  - name: badsectorlabs.ludus_mssql
+  role_vars:
+    ludus_child_domain_fqdn: mfg.gaky.lab
+    ludus_child_dc_ip: 10.{{ range_second_octet }}.10.11
+    ludus_child_dc_hostname: mfg-dc01
+    ludus_parent_domain_fqdn: gaky.lab
+    ludus_misconfigs_mode: custom
+    ludus_mssql_enable_tcp: true
+    ludus_mssql_mixed_mode_auth: true
+    ludus_mssql_install_ssms: false
+    ludus_mssql_fix_dotnet_config: true
+    ludus_mssql_enable_sa: true
+    ludus_mssql_sa_password: Sup1_sa_MesP@ss!
+    ludus_autologon_enabled: true
+    ludus_autologon_user: r.mabrouk
+    ludus_autologon_password: prodwolfy
+    ludus_autologon_domain: MFG
+    ludus_mssql_sysadmins:
+    - MFG\svc_mes_sql
+    - MFG\j.nasr
+    ludus_mssql_impersonations:
+    - grantor: sa
+      grantee: MFG\s.tlili
+    - grantor: MFG\j.nasr
+      grantee: MFG\b.khelil
+    ludus_mssql_impersonation_users:
+    - login: MFG\a.jelassi
+      database: master
+      impersonate_user: dbo
+    - login: MFG\a.jelassi
+      database: msdb
+      impersonate_user: dbo
+    ludus_mssql_linked_servers:
+    - name: MOB-ERP01
+      data_source: mob-erp01.mobilia.lab
+      user_mappings:
+      - local_login: MFG\j.nasr
+        remote_user: sa
+        remote_password: sa_ErpP@ss!Mob
+    ludus_firewall_disabled: true
+    ludus_smb_signing_disabled: true
+    ludus_print_spooler_enabled: true
+    ludus_webclient_enabled: true
+    ludus_windows_defender_disabled: true
+    ludus_local_groups:
+    - group: Administrators
+      members:
+      - MFG\j.mansouri
+    - group: Remote Desktop Users
+      members:
+      - MFG\GG_Plant_Security
+      - MFG\GG_Plant_Maintenance
+      - MFG\GG_Plant_Ops
+- vm_name: '{{ range_id }}-DC03'
+  hostname: mob-dc01
+  template: win2019-server-x64-template
+  vlan: 10
+  ip_last_octet: 13
+  ram_gb: 8
+  cpus: 4
+  windows:
+    sysprep: true
+    gpos:
+    - disable_defender
+  domain:
+    fqdn: mobilia.lab
+    role: primary-dc
+  roles:
+  - gaky.ludus_timesync
+  - gaky.ludus_dns_conditional_forwarder
+  - gaky.ludus_keyboard
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_password_policy
+  - name: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_misconfigs
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_laps
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_gmsa
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_forest_trust
+    depends_on:
+    - vm_name: '{{ range_id }}-DC01'
+      role: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_acls
+    depends_on:
+    - vm_name: '{{ range_id }}-DC01'
+      role: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+    - vm_name: '{{ range_id }}-SRV03'
+      role: badsectorlabs.ludus_adcs
+  # Department SMB shares + group-aware H: logon script for mobilia.lab (after AD content).
+  - name: gaky.ludus_dept_shares
+    depends_on:
+    - vm_name: '{{ range_id }}-DC03'
+      role: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  role_vars:
+    ludus_password_policy_mode: goad
+    ludus_ad_content_mode: custom
+    ludus_misconfigs_mode: custom
+    ludus_ad_acl_mode: custom
+    dept_shares:
+    - { name: Board,   group: GG_Mobilia_Board }
+    - { name: Ops,     group: GG_Mobilia_Ops }
+    - { name: Legacy,  group: GG_Mobilia_Legacy }
+    - { name: Masters, group: GG_Mobilia_Masters }
+    - { name: ERP,     group: GG_ERP_Consultants }
+    ludus_ad_acl_become_user: MOBILIA\d.ricci
+    ludus_ad_acl_become_password: BurnLegacy!
+    ludus_laps_ou: OU=Laps,DC=mobilia,DC=lab
+    ludus_laps_readers:
+    - g.ferrari
+    - GG_Audit_ReadOnly
+    ludus_gmsa_accounts:
+    - name: gmsaMobilia
+      dns_hostname: gmsaMobilia.mobilia.lab
+      spns:
+      - HTTP/mob-erp01
+      - HTTP/mob-erp01.mobilia.lab
+      permitted_hosts:
+      - mob-erp01$
+    ludus_trust_partner_domain: gaky.lab
+    ludus_trust_partner_dc_ip: 10.{{ range_second_octet }}.10.10
+    ludus_dns_forward_zone: gaky.lab
+    ludus_dns_forward_server: 10.{{ range_second_octet }}.10.10
+    ludus_cross_domain_group_members:
+    - group: GG_ERP_Consultants
+      members:
+      - gaky.lab\t.moreau
+      - mobilia.lab\d.ricci
+    - group: GG_Audit_ReadOnly
+      members:
+      - gaky.lab\GG_IT_Steering
+    ludus_users:
+    - name: d.ricci
+      firstname: Daniela
+      surname: Ricci
+      password: BurnLegacy!
+      description: Mobilia Managing Director
+      city: Milan
+      path: CN=Users,DC=mobilia,DC=lab
+      groups:
+      - GG_Mobilia_Board
+      - Domain Admins
+      password_never_expires: true
+    - name: v.conti
+      firstname: Valerio
+      surname: Conti
+      password: GoldCrown
+      description: Mobilia IT Manager
+      city: Milan
+      path: CN=Users,DC=mobilia,DC=lab
+      groups:
+      - GG_Mobilia_Board
+      password_never_expires: true
+    - name: k.marino
+      firstname: Karim
+      surname: Marino
+      password: cavallo
+      description: Mobilia Operations Lead
+      city: Milan
+      path: CN=Users,DC=mobilia,DC=lab
+      groups:
+      - GG_Mobilia_Ops
+      password_never_expires: true
+    - name: g.ferrari
+      firstname: Giulia
+      surname: Ferrari
+      password: 0nore!
+      description: Mobilia Advisor
+      city: Milan
+      path: CN=Users,DC=mobilia,DC=lab
+      groups:
+      - GG_Mobilia_Board
+      password_never_expires: true
+    - name: m.bruno
+      firstname: Marta
+      surname: Bruno
+      password: l1berta
+      description: Mobilia Assistant
+      city: Milan
+      path: CN=Users,DC=mobilia,DC=lab
+      groups: []
+      password_never_expires: true
+    - name: d.greco
+      firstname: Diego
+      surname: Greco
+      password: Legacy!Sys
+      description: Mobilia Legacy Admin
+      city: Milan
+      path: CN=Users,DC=mobilia,DC=lab
+      groups:
+      - GG_Mobilia_Legacy
+      password_never_expires: true
+    - name: c.rizzo
+      firstname: Chiara
+      surname: Rizzo
+      password: MilanoDesign1
+      description: Mobilia Creative Director
+      city: Milan
+      path: CN=Users,DC=mobilia,DC=lab
+      groups:
+      - GG_Mobilia_Board
+    - name: r.galli
+      firstname: Roberto
+      surname: Galli
+      password: Produzione#2
+      description: Mobilia Production Operator
+      city: Milan
+      path: CN=Users,DC=mobilia,DC=lab
+      groups:
+      - GG_Mobilia_Ops
+    - name: g.longo
+      firstname: Gabriele
+      surname: Longo
+      password: OldGuard2019
+      description: Mobilia Legacy Sysadmin
+      city: Milan
+      path: CN=Users,DC=mobilia,DC=lab
+      groups:
+      - GG_Mobilia_Legacy
+    - name: svc_erp_sql
+      firstname: sql
+      surname: service
+      password: YouWillNotKerber0astERP
+      description: ERP SQL service
+      city: '-'
+      path: CN=Users,DC=mobilia,DC=lab
+      groups: []
+      password_never_expires: true
+      spns:
+      - MSSQLSvc/mob-erp01.mobilia.lab:1433
+      - MSSQLSvc/mob-erp01.mobilia.lab
+    ludus_groups:
+      global:
+      - name: GG_Mobilia_Board
+        managed_by: v.conti
+        path: CN=Users,DC=mobilia,DC=lab
+      - name: GG_Mobilia_Ops
+        managed_by: k.marino
+        path: CN=Users,DC=mobilia,DC=lab
+      - name: GG_Mobilia_Legacy
+        managed_by: Administrator
+        path: CN=Users,DC=mobilia,DC=lab
+      - name: GG_Mobilia_Admins
+        managed_by: Administrator
+        path: CN=Users,DC=mobilia,DC=lab
+        members:
+        - MOBILIA\GG_Mobilia_Legacy
+      - name: Domain Admins
+        managed_by: Administrator
+        path: CN=Users,DC=mobilia,DC=lab
+        members:
+        - MOBILIA\GG_Mobilia_Admins
+      domainlocal:
+      - name: GG_ERP_Consultants
+        managed_by: d.ricci
+        path: CN=Users,DC=mobilia,DC=lab
+      - name: GG_Audit_ReadOnly
+        path: CN=Users,DC=mobilia,DC=lab
+      universal:
+      - name: GG_Mobilia_Masters
+        path: CN=Users,DC=mobilia,DC=lab
+    ludus_organisation_units: []
+    ludus_ad_acl_entries:
+    - principal: k.marino
+      target: v.conti
+      right: GenericAll
+      target_type: user
+    - principal: GG_Audit_ReadOnly
+      target: g.ferrari
+      right: GenericAll
+      target_type: user
+    - principal: k.marino
+      target: CN=ESC4,CN=Certificate Templates,CN=Public Key Services,CN=Services,CN=Configuration,DC=mobilia,DC=lab
+      right: GenericAll
+      target_type: container
+    - principal: v.conti
+      target: g.ferrari
+      right: WriteProperty
+      target_type: user
+    - principal: GG_ERP_Consultants
+      target: mob-erp01$
+      right: GenericWrite
+      target_type: computer
+    - principal: m.bruno
+      target: k.marino
+      right: GenericAll
+      target_type: user
+    - principal: gmsaMobilia$
+      target: d.greco
+      right: GenericAll
+      target_type: user
+    - principal: m.bruno
+      target: v.conti
+      right: GenericWrite
+      target_type: user
+    ludus_firewall_disabled: true
+    ludus_smb_signing_disabled: true
+    ludus_print_spooler_enabled: true
+    ludus_webclient_enabled: true
+    ludus_ntlm_downgrade_enabled:
+      enabled: true
+      lm_compatibility_level: 2
+    ludus_autologon_enabled: true
+    ludus_autologon_user: d.ricci
+    ludus_autologon_password: BurnLegacy!
+    ludus_autologon_domain: MOBILIA
+    ludus_local_groups:
+    - group: Administrators
+      members:
+      - MOBILIA\d.ricci
+      - MOBILIA\GG_Mobilia_Masters
+    - group: Remote Desktop Users
+      members:
+      - MOBILIA\GG_Mobilia_Board
+    ludus_asrep_roast_users:
+    - name: m.bruno
+      domain: mobilia.lab
+- vm_name: '{{ range_id }}-SRV03'
+  hostname: mob-erp01
+  template: win2022-server-x64-template
+  vlan: 10
+  ip_last_octet: 14
+  ram_gb: 6
+  cpus: 2
+  windows:
+    sysprep: true
+  domain:
+    fqdn: mobilia.lab
+    role: member
+  roles:
+  - gaky.ludus_timesync
+  - gaky.ludus_keyboard
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - name: badsectorlabs.ludus_adcs
+  - name: badsectorlabs.ludus_mssql
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_laps
+    depends_on:
+    - vm_name: '{{ range_id }}-DC03'
+      role: badsectorlabs.ludus_windows_utils.ludus_ad_laps
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_gmsa
+    depends_on:
+    - vm_name: '{{ range_id }}-DC03'
+      role: badsectorlabs.ludus_windows_utils.ludus_ad_gmsa
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_misconfigs
+  role_vars:
+    ludus_adcs_esc1: true
+    ludus_adcs_esc2: true
+    ludus_adcs_esc3: true
+    ludus_adcs_esc3_cra: true
+    ludus_adcs_esc4: true
+    ludus_adcs_esc5: true
+    ludus_adcs_esc6: true
+    ludus_adcs_esc7: true
+    ludus_adcs_esc8: true
+    ludus_adcs_esc9: true
+    ludus_adcs_esc10: true
+    ludus_adcs_esc10_case1: true
+    ludus_adcs_esc10_case2: true
+    ludus_adcs_esc11: true
+    ludus_adcs_esc13: true
+    ludus_adcs_esc14: true
+    ludus_adcs_esc14_create_users: true
+    ludus_adcs_esc15: true
+    ludus_adcs_esc16: true
+    ludus_adcs_esc7_ca_manager_user: v.conti
+    ludus_adcs_esc7_ca_manager_password: GoldCrown
+    ludus_adcs_esc13_group: GG_Mobilia_Masters
+    ludus_mssql_enable_tcp: true
+    ludus_mssql_mixed_mode_auth: true
+    ludus_mssql_install_ssms: false
+    ludus_mssql_fix_dotnet_config: true
+    ludus_mssql_enable_sa: true
+    ludus_mssql_sa_password: sa_ErpP@ss!Mob
+    ludus_mssql_sysadmins:
+    - MOBILIA\svc_erp_sql
+    - MOBILIA\k.marino
+    ludus_mssql_impersonations:
+    - grantor: sa
+      grantee: MOBILIA\g.ferrari
+    ludus_mssql_linked_servers:
+    - name: MFG-MES01
+      data_source: mfg-mes01.mfg.gaky.lab
+      user_mappings:
+      - local_login: MOBILIA\k.marino
+        remote_user: sa
+        remote_password: Sup1_sa_MesP@ss!
+    ludus_laps_client_only: true
+    ludus_laps_ou: OU=Laps,DC=mobilia,DC=lab
+    ludus_laps_domain_fqdn: mobilia.lab
+    ludus_laps_readers:
+    - g.ferrari
+    - GG_Audit_ReadOnly
+    ludus_gmsa_install_on_host: true
+    ludus_gmsa_accounts:
+    - name: gmsaMobilia
+      dns_hostname: gmsaMobilia.mobilia.lab
+      spns:
+      - HTTP/mob-erp01
+      - HTTP/mob-erp01.mobilia.lab
+      permitted_hosts:
+      - mob-erp01$
+    ludus_misconfigs_mode: custom
+    ludus_firewall_disabled: true
+    ludus_smb_signing_disabled: true
+    ludus_print_spooler_enabled: true
+    ludus_webclient_enabled: true
+    ludus_lsa_ppl_enabled: true
+    ludus_autologon_enabled: true
+    ludus_autologon_user: k.marino
+    ludus_autologon_password: cavallo
+    ludus_autologon_domain: MOBILIA
+    ludus_local_groups:
+    - group: Administrators
+      members:
+      - MOBILIA\k.marino
+    - group: Remote Desktop Users
+      members:
+      - MOBILIA\GG_Mobilia_Ops
+# ---- Attackers: isolated on VLAN 99, NOT domain-joined ----------------------
+- vm_name: '{{ range_id }}-kali'
+  hostname: '{{ range_id }}-kali'
+  template: kali-x64-desktop-template
+  vlan: 99
+  ip_last_octet: 1
+  ram_gb: 8
+  cpus: 4
+  linux: true
+  testing:
+    snapshot: false
+    block_internet: false
+  role_vars: {}
+
+- vm_name: '{{ range_id }}-kali2'
+  hostname: '{{ range_id }}-kali2'
+  template: kali-x64-desktop-template
+  vlan: 99
+  ip_last_octet: 2
+  ram_gb: 8
+  cpus: 4
+  linux: true
+  testing:
+    snapshot: false
+    block_internet: false
+  role_vars: {}
+
+# =============================================================================
+# DEPARTMENT WORKSTATIONS (Win11) — one per department, each in its own VLAN,
+# joined to the correct domain. Logical distribution:
+#   HQ (gaky.lab):  IT=20 Finance=30 HR=40 SOC=50 Dev=60 Executive=70
+#   Plant (mfg.gaky.lab):      Plant Ops = 110   (child-domain join like SRV02)
+#   Subsidiary (mobilia.lab):  ERP        = 120   (native member like SRV03)
+# inter_vlan_default is still ACCEPT so cross-VLAN domain join works; firewall
+# tightening/segmentation is a later step. Each box also gets the standard
+# misconfig set + AGDLP local-group layout (dept group = RDP; a workstation-admin
+# group = local Administrators) to create realistic lateral-movement boundaries.
+# =============================================================================
+
+# ---- HQ / gaky.lab -----------------------------------------------------------
+- vm_name: '{{ range_id }}-WS-IT01'
+  hostname: hq-ws-it01
+  template: win11-22h2-x64-enterprise-template
+  vlan: 80
+  ip_last_octet: 21
+  ram_gb: 4
+  cpus: 2
+  windows:
+    sysprep: true
+  domain:
+    fqdn: gaky.lab
+    role: member
+  roles:
+  - gaky.ludus_timesync
+  - gaky.ludus_keyboard
+  - gaky.ludus_ghosts_agent
+  - gaky.ludus_ws_apps
+  - gaky.ludus_office
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_misconfigs
+    depends_on:
+    - vm_name: '{{ range_id }}-DC01'
+      role: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  - gaky.ludus_autologon
+  role_vars:
+    ludus_misconfigs_mode: custom
+    ludus_firewall_disabled: true
+    ludus_smb_signing_disabled: true
+    ludus_windows_defender_disabled: true
+    ludus_autologon_enabled: true
+    ludus_autologon_user: mwebb
+    ludus_autologon_password: Vn2#Hs7qUa4m
+    ludus_autologon_domain: GAKY
+    gaky_autologon_user: mwebb
+    gaky_autologon_domain: GAKY
+    gaky_autologon_password: Vn2#Hs7qUa4m
+    ludus_local_groups:
+    - group: Remote Desktop Users
+      members:
+      - GAKY\GG_IT
+      - GAKY\GG_Helpdesk
+    - group: Administrators
+      members:
+      - GAKY\GG_WorkstationAdmins
+
+- vm_name: '{{ range_id }}-WS-FIN01'
+  hostname: hq-ws-fin01
+  template: win11-22h2-x64-enterprise-template
+  vlan: 30
+  ip_last_octet: 21
+  ram_gb: 4
+  cpus: 2
+  windows:
+    sysprep: true
+  domain:
+    fqdn: gaky.lab
+    role: member
+  roles:
+  - gaky.ludus_timesync
+  - gaky.ludus_keyboard
+  - gaky.ludus_ghosts_agent
+  - gaky.ludus_ws_apps
+  - gaky.ludus_office
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_misconfigs
+    depends_on:
+    - vm_name: '{{ range_id }}-DC01'
+      role: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  - gaky.ludus_autologon
+  role_vars:
+    ludus_misconfigs_mode: custom
+    ludus_firewall_disabled: true
+    ludus_smb_signing_disabled: true
+    ludus_windows_defender_disabled: true
+    ludus_autologon_enabled: true
+    ludus_autologon_user: mchen
+    ludus_autologon_password: Lp5!Rc9yWs2d
+    ludus_autologon_domain: GAKY
+    gaky_autologon_user: mchen
+    gaky_autologon_domain: GAKY
+    gaky_autologon_password: Lp5!Rc9yWs2d
+    ludus_local_groups:
+    - group: Remote Desktop Users
+      members:
+      - GAKY\GG_Finance
+    - group: Administrators
+      members:
+      - GAKY\GG_WorkstationAdmins
+
+- vm_name: '{{ range_id }}-WS-HR01'
+  hostname: hq-ws-hr01
+  template: win11-22h2-x64-enterprise-template
+  vlan: 40
+  ip_last_octet: 21
+  ram_gb: 4
+  cpus: 2
+  windows:
+    sysprep: true
+  domain:
+    fqdn: gaky.lab
+    role: member
+  roles:
+  - gaky.ludus_timesync
+  - gaky.ludus_office
+  - gaky.ludus_keyboard
+  - gaky.ludus_ghosts_agent
+  - gaky.ludus_ws_apps
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_misconfigs
+    depends_on:
+    - vm_name: '{{ range_id }}-DC01'
+      role: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  - gaky.ludus_autologon
+  role_vars:
+    ludus_misconfigs_mode: custom
+    ludus_firewall_disabled: true
+    ludus_smb_signing_disabled: true
+    ludus_windows_defender_disabled: true
+    ludus_autologon_enabled: true
+    ludus_autologon_user: goconnor
+    ludus_autologon_password: Zp9$Lc3xRj6d
+    ludus_autologon_domain: GAKY
+    gaky_autologon_user: goconnor
+    gaky_autologon_domain: GAKY
+    gaky_autologon_password: Zp9$Lc3xRj6d
+    ludus_local_groups:
+    - group: Remote Desktop Users
+      members:
+      - GAKY\GG_HR
+    - group: Administrators
+      members:
+      - GAKY\GG_WorkstationAdmins
+
+- vm_name: '{{ range_id }}-WS-SOC01'
+  hostname: hq-ws-soc01
+  template: win11-22h2-x64-enterprise-template
+  vlan: 50
+  ip_last_octet: 21
+  ram_gb: 4
+  cpus: 2
+  windows:
+    sysprep: true
+  domain:
+    fqdn: gaky.lab
+    role: member
+  roles:
+  - gaky.ludus_timesync
+  - gaky.ludus_keyboard
+  - gaky.ludus_ghosts_agent
+  - gaky.ludus_ws_apps
+  - gaky.ludus_office
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_misconfigs
+    depends_on:
+    - vm_name: '{{ range_id }}-DC01'
+      role: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  - gaky.ludus_autologon
+  role_vars:
+    ludus_misconfigs_mode: custom
+    ludus_firewall_disabled: true
+    ludus_smb_signing_disabled: true
+    ludus_windows_defender_disabled: true
+    ludus_autologon_enabled: true
+    ludus_autologon_user: dcohen
+    ludus_autologon_password: Rp3!Vd7xKm9c
+    ludus_autologon_domain: GAKY
+    gaky_autologon_user: dcohen
+    gaky_autologon_domain: GAKY
+    gaky_autologon_password: Rp3!Vd7xKm9c
+    ludus_local_groups:
+    - group: Remote Desktop Users
+      members:
+      - GAKY\GG_SOC
+    - group: Administrators
+      members:
+      - GAKY\GG_WorkstationAdmins
+
+- vm_name: '{{ range_id }}-WS-DEV01'
+  hostname: hq-ws-dev01
+  template: win11-22h2-x64-enterprise-template
+  vlan: 60
+  ip_last_octet: 21
+  ram_gb: 4
+  cpus: 2
+  windows:
+    sysprep: true
+  domain:
+    fqdn: gaky.lab
+    role: member
+  roles:
+  - gaky.ludus_timesync
+  - gaky.ludus_keyboard
+  - gaky.ludus_ghosts_agent
+  - gaky.ludus_ws_apps
+  - gaky.ludus_office
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_misconfigs
+    depends_on:
+    - vm_name: '{{ range_id }}-DC01'
+      role: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  - gaky.ludus_autologon
+  role_vars:
+    ludus_misconfigs_mode: custom
+    ludus_firewall_disabled: true
+    ludus_smb_signing_disabled: true
+    ludus_windows_defender_disabled: true
+    ludus_autologon_enabled: true
+    ludus_autologon_user: apetrov
+    ludus_autologon_password: Vd2&Rq7zLp9c
+    ludus_autologon_domain: GAKY
+    gaky_autologon_user: apetrov
+    gaky_autologon_domain: GAKY
+    gaky_autologon_password: Vd2&Rq7zLp9c
+    ws_apps_include_dev_tools: true   # dev persona → VS Code (non-dev boxes don't get it)
+    ws_apps_devsync_enabled: true     # plain-git code push helper + credential store (realism audit)
+    ws_apps_devsync_user: apetrov
+    ws_apps_devsync_gitea_password: Vd2%26Rq7zLp9c   # URL-encoded Gitea password
+    ludus_local_groups:
+    - group: Remote Desktop Users
+      members:
+      - GAKY\GG_Dev
+    - group: Administrators
+      members:
+      - GAKY\GG_Dev
+      - GAKY\GG_WorkstationAdmins
+
+- vm_name: '{{ range_id }}-WS-EXEC01'
+  hostname: hq-ws-exec01
+  template: win11-22h2-x64-enterprise-template
+  vlan: 70
+  ip_last_octet: 21
+  ram_gb: 6
+  cpus: 2
+  windows:
+    sysprep: true
+  domain:
+    fqdn: gaky.lab
+    role: member
+  roles:
+  - gaky.ludus_timesync
+  - gaky.ludus_keyboard
+  - gaky.ludus_ghosts_agent
+  - gaky.ludus_ws_apps
+  - gaky.ludus_office
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_misconfigs
+    depends_on:
+    - vm_name: '{{ range_id }}-DC01'
+      role: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  - gaky.ludus_autologon
+  role_vars:
+    ludus_misconfigs_mode: custom
+    ludus_firewall_disabled: true
+    ludus_smb_signing_disabled: true
+    ludus_windows_defender_disabled: true
+    ludus_autologon_enabled: true
+    ludus_autologon_user: r.beckers
+    ludus_autologon_password: iamtheceoofgaky
+    ludus_autologon_domain: GAKY
+    gaky_autologon_user: r.beckers
+    gaky_autologon_domain: GAKY
+    gaky_autologon_password: iamtheceoofgaky
+    ludus_local_groups:
+    - group: Remote Desktop Users
+      members:
+      - GAKY\GG_Executives
+    - group: Administrators
+      members:
+      - GAKY\GG_WorkstationAdmins
+
+# ---- Plant / mfg.gaky.lab (child domain — join like SRV02) -------------------
+- vm_name: '{{ range_id }}-WS-MFGOPS01'
+  hostname: mfg-ws-ops01
+  template: win11-22h2-x64-enterprise-template
+  vlan: 110
+  ip_last_octet: 21
+  ram_gb: 6
+  cpus: 2
+  windows:
+    sysprep: true
+  roles:
+  - gaky.ludus_timesync
+  - gaky.ludus_keyboard
+  - gaky.ludus_ghosts_agent
+  - gaky.ludus_ws_apps
+  - gaky.ludus_office
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - name: badsectorlabs.ludus_windows_utils.ludus_child_domain_join
+    depends_on:
+    - vm_name: '{{ range_id }}-DC02'
+      role: badsectorlabs.ludus_windows_utils.ludus_ad_misconfigs
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_misconfigs
+  - gaky.ludus_autologon
+  role_vars:
+    ludus_child_domain_fqdn: mfg.gaky.lab
+    ludus_child_dc_ip: 10.{{ range_second_octet }}.10.11
+    ludus_child_dc_hostname: mfg-dc01
+    ludus_parent_domain_fqdn: gaky.lab
+    ludus_misconfigs_mode: custom
+    ludus_firewall_disabled: true
+    ludus_smb_signing_disabled: true
+    ludus_windows_defender_disabled: true
+    ludus_autologon_enabled: true
+    ludus_autologon_user: a.jelassi
+    ludus_autologon_password: Aiguille1
+    ludus_autologon_domain: MFG
+    gaky_autologon_user: a.jelassi
+    gaky_autologon_domain: MFG
+    gaky_autologon_password: Aiguille1
+    ludus_local_groups:
+    - group: Remote Desktop Users
+      members:
+      - MFG\GG_Plant_Ops
+    - group: Administrators
+      members:
+      - MFG\GG_Plant_Maintenance
+
+# ---- Subsidiary / mobilia.lab (native member — like SRV03) -------------------
+- vm_name: '{{ range_id }}-WS-MOBERP01'
+  hostname: mob-ws-erp01
+  template: win11-22h2-x64-enterprise-template
+  vlan: 120
+  ip_last_octet: 21
+  ram_gb: 6
+  cpus: 2
+  windows:
+    sysprep: true
+  domain:
+    fqdn: mobilia.lab
+    role: member
+  roles:
+  - gaky.ludus_timesync
+  - gaky.ludus_keyboard
+  - gaky.ludus_ghosts_agent
+  - gaky.ludus_ws_apps
+  - gaky.ludus_office
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_misconfigs
+    depends_on:
+    - vm_name: '{{ range_id }}-DC03'
+      role: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  - gaky.ludus_autologon
+  role_vars:
+    ludus_misconfigs_mode: custom
+    ludus_firewall_disabled: true
+    ludus_smb_signing_disabled: true
+    ludus_windows_defender_disabled: true
+    ludus_autologon_enabled: true
+    ludus_autologon_user: d.ricci
+    ludus_autologon_password: BurnLegacy!
+    ludus_autologon_domain: MOBILIA
+    gaky_autologon_user: d.ricci
+    gaky_autologon_domain: MOBILIA
+    gaky_autologon_password: BurnLegacy!
+    ludus_local_groups:
+    - group: Remote Desktop Users
+      members:
+      - MOBILIA\GG_ERP_Consultants
+    - group: Administrators
+      members:
+      - MOBILIA\GG_Mobilia_Masters
+
+# ---- Mobilia department workstations (one per group: Board / Ops / Legacy) ----
+- vm_name: '{{ range_id }}-WS-MOBBOARD01'
+  hostname: mob-ws-board01
+  template: win11-22h2-x64-enterprise-template
+  vlan: 120
+  ip_last_octet: 22
+  ram_gb: 4
+  cpus: 2
+  windows:
+    sysprep: true
+  domain:
+    fqdn: mobilia.lab
+    role: member
+  roles:
+  - gaky.ludus_timesync
+  - gaky.ludus_keyboard
+  - gaky.ludus_ghosts_agent
+  - gaky.ludus_ws_apps
+  - gaky.ludus_office
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_misconfigs
+    depends_on:
+    - vm_name: '{{ range_id }}-DC03'
+      role: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  - gaky.ludus_autologon
+  role_vars:
+    ludus_misconfigs_mode: custom
+    ludus_autologon_enabled: true
+    ludus_autologon_user: c.rizzo
+    ludus_autologon_password: MilanoDesign1
+    ludus_autologon_domain: MOBILIA
+    gaky_autologon_user: c.rizzo
+    gaky_autologon_domain: MOBILIA
+    gaky_autologon_password: MilanoDesign1
+    ludus_local_groups:
+    - group: Remote Desktop Users
+      members:
+      - MOBILIA\GG_Mobilia_Board
+
+- vm_name: '{{ range_id }}-WS-MOBOPS01'
+  hostname: mob-ws-ops01
+  template: win11-22h2-x64-enterprise-template
+  vlan: 120
+  ip_last_octet: 23
+  ram_gb: 4
+  cpus: 2
+  windows:
+    sysprep: true
+  domain:
+    fqdn: mobilia.lab
+    role: member
+  roles:
+  - gaky.ludus_timesync
+  - gaky.ludus_keyboard
+  - gaky.ludus_ghosts_agent
+  - gaky.ludus_ws_apps
+  - gaky.ludus_office
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_misconfigs
+    depends_on:
+    - vm_name: '{{ range_id }}-DC03'
+      role: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  - gaky.ludus_autologon
+  role_vars:
+    ludus_misconfigs_mode: custom
+    ludus_autologon_enabled: true
+    ludus_autologon_user: r.galli
+    ludus_autologon_password: Produzione#2
+    ludus_autologon_domain: MOBILIA
+    gaky_autologon_user: r.galli
+    gaky_autologon_domain: MOBILIA
+    gaky_autologon_password: Produzione#2
+    ludus_local_groups:
+    - group: Remote Desktop Users
+      members:
+      - MOBILIA\GG_Mobilia_Ops
+
+- vm_name: '{{ range_id }}-WS-MOBLEGACY01'
+  hostname: mob-ws-legacy01
+  template: win11-22h2-x64-enterprise-template
+  vlan: 120
+  ip_last_octet: 24
+  ram_gb: 4
+  cpus: 2
+  windows:
+    sysprep: true
+  domain:
+    fqdn: mobilia.lab
+    role: member
+  roles:
+  - gaky.ludus_timesync
+  - gaky.ludus_keyboard
+  - gaky.ludus_ghosts_agent
+  - gaky.ludus_ws_apps
+  - gaky.ludus_office
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - name: badsectorlabs.ludus_windows_utils.ludus_ad_misconfigs
+    depends_on:
+    - vm_name: '{{ range_id }}-DC03'
+      role: badsectorlabs.ludus_windows_utils.ludus_bulk_ad_content
+  - gaky.ludus_autologon
+  role_vars:
+    ludus_misconfigs_mode: custom
+    ludus_autologon_enabled: true
+    ludus_autologon_user: g.longo
+    ludus_autologon_password: OldGuard2019
+    ludus_autologon_domain: MOBILIA
+    gaky_autologon_user: g.longo
+    gaky_autologon_domain: MOBILIA
+    gaky_autologon_password: OldGuard2019
+    ludus_local_groups:
+    - group: Remote Desktop Users
+      members:
+      - MOBILIA\GG_Mobilia_Legacy
+    - group: Administrators
+      members:
+      - MOBILIA\GG_Mobilia_Legacy
+
+# =============================================================================
+# DMZ SERVICES — VLAN 20 (10.12.20.x), internet-facing, NOT domain-joined.
+# Public domain gaky.eu (BIND9 split-horizon); internal AD stays gaky.lab.
+# These chain into the GOAD graph: web foothold -> the ONE leaked AD cred
+# (hfischer) -> VPN dial-in -> internal domain -> AD privesc.
+# =============================================================================
+- vm_name: '{{ range_id }}-dns'
+  hostname: gaky-dns
+  template: debian-12-x64-server-template
+  vlan: 20
+  ip_last_octet: 14
+  ram_gb: 2
+  cpus: 2
+  linux: true
+  roles:
+  - gaky.ludus_keyboard
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - gaky.ludus_dns
+  role_vars:
+    fleet_agent_policy_id: gaky-dmz   # DMZ boxes enroll to the DMZ Fleet policy
+    gaky_public_domain: gaky.eu
+    gaky_soc_a_records: []
+    gaky_public_a_records:
+    - { name: "@",    ip: "10.{{ range_second_octet }}.20.13" }
+    - { name: "www",  ip: "10.{{ range_second_octet }}.20.13" }
+    - { name: "web",  ip: "10.{{ range_second_octet }}.20.13" }
+    - { name: "mail", ip: "10.{{ range_second_octet }}.20.11" }
+    - { name: "vpn",   ip: "10.{{ range_second_octet }}.20.12" }
+    - { name: "ns1",   ip: "10.{{ range_second_octet }}.20.14" }
+    - { name: "files", ip: "10.{{ range_second_octet }}.20.15" }
+    - { name: "git",   ip: "10.{{ range_second_octet }}.60.13" }   # Gitea dev server
+
+- vm_name: '{{ range_id }}-mail'
+  hostname: gaky-mail
+  template: debian-12-x64-server-template
+  vlan: 20
+  ip_last_octet: 11
+  ram_gb: 4
+  cpus: 2
+  linux: true
+  roles:
+  - gaky.ludus_keyboard
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - gaky.ludus_mail
+  role_vars:
+    fleet_agent_policy_id: gaky-dmz   # DMZ boxes enroll to the DMZ Fleet policy
+    mail_domain: gaky.eu
+
+- vm_name: '{{ range_id }}-vpn'
+  hostname: gaky-vpn
+  template: debian-12-x64-server-template
+  vlan: 20
+  ip_last_octet: 12
+  ram_gb: 2
+  cpus: 2
+  linux: true
+  roles:
+  - gaky.ludus_keyboard
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - gaky.ludus_vpn
+  role_vars:
+    fleet_agent_policy_id: gaky-dmz   # DMZ boxes enroll to the DMZ Fleet policy
+    vpn_domain: gaky.eu
+    vpn_push_dns: "10.{{ range_second_octet }}.20.14"
+    vpn_push_routes:
+    - "10.{{ range_second_octet }}.0.0 255.255.0.0"     # whole internal range reachable over VPN
+
+- vm_name: '{{ range_id }}-web'
+  hostname: gaky-web
+  template: debian-12-x64-server-template
+  vlan: 20
+  ip_last_octet: 13
+  ram_gb: 4
+  cpus: 2
+  linux: true
+  roles:
+  - gaky.ludus_keyboard
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - gaky.ludus_webapp
+  role_vars:
+    fleet_agent_policy_id: gaky-dmz   # DMZ boxes enroll to the DMZ Fleet policy
+    gaky_web_dc_ip: "10.{{ range_second_octet }}.10.10"
+
+# OpenCloud file share (deliberately insecure: admin/admin, no password policy,
+# passwordless public links, basic auth). Served over self-signed HTTPS :9200.
+- vm_name: '{{ range_id }}-files'
+  hostname: gaky-files
+  template: debian-12-x64-server-template
+  vlan: 20
+  ip_last_octet: 15
+  ram_gb: 4
+  cpus: 2
+  linux: true
+  roles:
+  - gaky.ludus_keyboard
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - gaky.ludus_files
+  - gaky.ludus_proxy      # nginx :443 -> OpenCloud :9200 so files.gaky.eu opens with no port
+  role_vars:
+    fleet_agent_policy_id: gaky-dmz   # DMZ boxes enroll to the DMZ Fleet policy
+    opencloud_domain: files.gaky.eu
+    opencloud_public_url: "https://files.gaky.eu"   # OIDC issuer must match the no-port URL
+    proxy_server_name: "files.gaky.eu"
+    proxy_backend: "https://127.0.0.1:9200"
+    proxy_backend_is_https: true
+
+# =============================================================================
+# SOC / SIEM — ELK stack (Elasticsearch + Logstash + Kibana) + Fleet Server.
+# deviantony/docker-elk on Docker (gaky.ludus_elk), fronted by a Fleet Server
+# container (gaky.ludus_fleet) so every corporate endpoint runs a Fleet-managed
+# Elastic Agent shipping ES-direct to http://10.12.50.16:9200. On VLAN 50 (SOC),
+# alongside hq-ws-soc01. Kibana :5601, ES :9200, Fleet :8220 (elastic/changeme).
+# =============================================================================
+- vm_name: '{{ range_id }}-elk'
+  hostname: gaky-elk
+  template: debian-12-x64-server-template
+  vlan: 50
+  ip_last_octet: 16
+  ram_gb: 12
+  cpus: 4
+  linux: true
+  roles:
+  - gaky.ludus_keyboard
+  - gaky.ludus_elk
+  - gaky.ludus_fleet
+  - gaky.ludus_proxy      # nginx :443 -> Kibana :5601 so kibana.soc.gaky.eu opens with no port
+  role_vars:
+    fleet_server_host_ip: "10.{{ range_second_octet }}.50.16"
+    proxy_server_name: "kibana.soc.gaky.eu siem.soc.gaky.eu"
+    proxy_backend: "http://127.0.0.1:5601"
+
+# =============================================================================
+# WAZUH — second SIEM (all-in-one: indexer + manager + dashboard). VLAN 50 (.18),
+# 8 GB. Every corporate endpoint also runs gaky.ludus_wazuh_agent (auto-enrolls
+# to :1515, reports :1514). Dashboard https://10.12.50.18 (admin / generated pw).
+# =============================================================================
+- vm_name: '{{ range_id }}-wazuh'
+  hostname: gaky-wazuh
+  template: debian-12-x64-server-template
+  vlan: 50
+  ip_last_octet: 18
+  ram_gb: 8
+  cpus: 4
+  linux: true
+  roles:
+  - gaky.ludus_keyboard
+  - gaky.ludus_wazuh_server
+  - gaky.elastic_agent_fleet
+  role_vars:
+    fleet_agent_policy_id: gaky-wazuh
+
+# =============================================================================
+# DETECTION / MODEL TEST BOX — VLAN 50 (.19), 8 GB. One box to deploy & test
+# detection models against the ELK dataset. AD-joined, ships its own logs + Wazuh.
+# No auto-tooling — you install your models here.
+# =============================================================================
+- vm_name: '{{ range_id }}-detect'
+  hostname: soc-detect
+  template: debian-12-x64-server-template
+  vlan: 50
+  ip_last_octet: 19
+  ram_gb: 8
+  cpus: 4
+  linux: true
+  roles:
+  - gaky.ludus_keyboard
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - gaky.ludus_linux_join
+  - gaky.ludus_iris      # DFIR-IRIS SOC ticketing/case-management (Docker) → https://iris.soc.gaky.eu
+  role_vars:
+    linux_join_login_groups: [GG_SOC]
+    linux_join_sudo_groups: [GG_SOC]
+
+# =============================================================================
+# GHOSTS — background user-activity generator. Server on isolated mgmt VLAN 100
+# so the client→API control channel is easy to filter out of the dataset. Clients
+# (gaky.ludus_ghosts_agent) run on the 10 workstations (8 Windows + 2 Linux dev).
+# =============================================================================
+- vm_name: '{{ range_id }}-ghosts'
+  hostname: gaky-ghosts
+  template: debian-12-x64-server-template
+  vlan: 100
+  ip_last_octet: 10
+  ram_gb: 8
+  cpus: 4
+  linux: true
+  roles:
+  - gaky.ludus_keyboard
+  - gaky.ludus_ghosts
+
+# =============================================================================
+
+# =============================================================================
+# SOC SENSOR — VLAN 50 (.17). One box runs Suricata + Zeek, both sniffing the
+# router GRE mirror (mirror0). Ships eve.json + zeek logs to ELK via the Fleet
+# 'gaky-sensor' policy (suricata + zeek integrations). The ROUTER side of the
+# mirror (tc mirred → gretap) is applied separately (deploy-suricata/).
+# =============================================================================
+- vm_name: '{{ range_id }}-sensor'
+  hostname: gaky-sensor
+  template: debian-12-x64-server-template
+  vlan: 50
+  ip_last_octet: 17
+  ram_gb: 4
+  cpus: 2
+  linux: true
+  roles:
+  - gaky.ludus_keyboard
+  - gaky.ludus_mirror_tap
+  - gaky.ludus_suricata
+  - gaky.ludus_zeek
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - gaky.ludus_proxy      # nginx :443 -> EveBox :5636 so evebox.soc.gaky.eu opens with no port
+  role_vars:
+    suricata_monitor_interface: mirror0
+    zeek_interface: mirror0
+    mirror_local_ip: "10.{{ range_second_octet }}.50.17"
+    mirror_remote_ip: "10.{{ range_second_octet }}.50.254"
+    fleet_agent_policy_id: gaky-sensor
+    proxy_server_name: "evebox.soc.gaky.eu"
+    proxy_backend: "https://127.0.0.1:5636"   # EveBox serves HTTPS (self-signed) on 5636
+    proxy_backend_is_https: true
+
+# =============================================================================
+# DEV TIER — VLAN 60. Two Linux dev workstations + a Gitea code-hosting server,
+# all joined to gaky.lab (realmd/SSSD, GG_Dev = login+sudo). Devs push projects to
+# Gitea (git.gaky.eu). GHOSTS Linux clients are added in the GHOSTS phase. Roles are
+# ordered so external downloads (agent, gitea binary) happen BEFORE linux_join
+# repoints the resolver at the DC.
+# =============================================================================
+- vm_name: '{{ range_id }}-dev-1'
+  hostname: gaky-dev-1
+  template: ubuntu-24.04.2-x64-fr-desktop-template
+  vlan: 60
+  ip_last_octet: 22
+  ram_gb: 4
+  cpus: 2
+  linux: true
+  roles:
+  - gaky.ludus_keyboard
+  - gaky.ludus_linux_join      # join first so SSSD can resolve the AD login user below
+  - gaky.ludus_ghosts_agent
+  - gaky.ludus_ws_apps
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  role_vars:
+    linux_join_login_groups: [GG_Dev]
+    linux_join_sudo_groups: [GG_Dev]
+    # Autologin + run the GHOSTS client as the REAL persona (AD user), not local 'developer'
+    ghosts_linux_login_user: ikacem
+    ghosts_linux_login_is_domain: true
+    ws_apps_devsync_enabled: true     # plain-git code push helper + credential store (realism audit)
+    ws_apps_devsync_user: ikacem
+    ws_apps_devsync_gitea_password: Zk9%24Ht4vRm2p   # URL-encoded Gitea password
+    ws_apps_mail_enabled: true        # headless SMTP sender so the Linux persona actually sends mail
+    ws_apps_mail_user: ikacem
+    ws_apps_mail_password: "Qn9#Lc3yWt7b"   # ikacem@gaky.eu MAIL password
+
+- vm_name: '{{ range_id }}-dev-2'
+  hostname: gaky-dev-2
+  template: ubuntu-24.04.2-x64-fr-desktop-template
+  vlan: 60
+  ip_last_octet: 23
+  ram_gb: 4
+  cpus: 2
+  linux: true
+  roles:
+  - gaky.ludus_keyboard
+  - gaky.ludus_linux_join      # join first so SSSD can resolve the AD login user below
+  - gaky.ludus_ghosts_agent
+  - gaky.ludus_ws_apps
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  role_vars:
+    linux_join_login_groups: [GG_Dev]
+    linux_join_sudo_groups: [GG_Dev]
+    # Autologin + run the GHOSTS client as the REAL persona (AD user), not local 'developer'
+    ghosts_linux_login_user: psharma
+    ghosts_linux_login_is_domain: true
+    ws_apps_devsync_enabled: true     # plain-git code push helper + credential store (realism audit)
+    ws_apps_devsync_user: psharma
+    ws_apps_devsync_gitea_password: Tm6%21Wb3xKn8r   # URL-encoded Gitea password
+    ws_apps_mail_enabled: true        # headless SMTP sender so the Linux persona actually sends mail
+    ws_apps_mail_user: psharma
+    ws_apps_mail_password: "Tm7!Wb4xKn9r"   # psharma@gaky.eu MAIL password
+
+- vm_name: '{{ range_id }}-gitea'
+  hostname: gaky-gitea
+  template: debian-12-x64-server-template
+  vlan: 60
+  ip_last_octet: 13
+  ram_gb: 4
+  cpus: 2
+  linux: true
+  roles:
+  - gaky.ludus_keyboard
+  - gaky.ludus_gitea
+  - gaky.elastic_agent_fleet
+  - gaky.ludus_wazuh_agent
+  - gaky.ludus_linux_join
+  role_vars:
+    linux_join_login_groups: [GG_Dev]
+    linux_join_sudo_groups: [GG_Dev]
+
+# =============================================================================
+# EXTERNAL WORLD — VLAN 98. One box simulating many outside companies that exchange
+# email with GAKY (Phase 2: also place web orders on the storefront). A multi-domain
+# MTA hosts the companies' mail; a GHOSTS Universal client runs n8n-pushed timelines
+# that send mail AS company contacts straight to GAKY's mail server, so the SOC sees
+# genuine inbound SMTP from external domains. NOT AD-joined and NOT SOC-monitored
+# (it is "the internet"); only its traffic INTO GAKY is captured. Router SNATs its
+# egress to public space so it looks internet-sourced.
+# =============================================================================
+- vm_name: '{{ range_id }}-extworld'
+  hostname: gaky-extworld
+  template: debian-12-x64-server-template
+  vlan: 98
+  ip_last_octet: 10
+  ram_gb: 4
+  cpus: 2
+  linux: true
+  roles:
+  - gaky.ludus_keyboard
+  - gaky.ludus_extworld
+  - gaky.ludus_ghosts_agent
+  role_vars:
+    ghosts_linux_login_user: extworld
+    ghosts_linux_login_is_domain: false
+    ghosts_install_firefox: false
+    ghosts_window_janitor: false
+
+network:
+  inter_vlan_default: ACCEPT
+  external_default: ACCEPT
+  # Attacker isolation: Kali (VLAN 99) may reach ONLY the DMZ (VLAN 20) + the one published
+  # MES web port internally, simulating an external attacker with just an internet-facing
+  # foothold. Internet egress stays open (external_default: ACCEPT) so the SNAT redirector works.
+  #
+  # ⚠️ RULE ORDER / LUDUS QUIRK: iptables is first-match, so the specific ACCEPTs MUST sit ABOVE
+  # the block-all REJECT in the emitted LUDUS_USER_RULES chain. Ludus writes these rules into the
+  # chain in the REVERSE of this YAML list order (verified live: a config that listed ACCEPTs
+  # first produced a chain with the REJECT first, which shadowed both ACCEPTs → "nothing
+  # whitelisted"). So we list the broad REJECT FIRST here so it lands LAST in the chain, and the
+  # ACCEPTs AFTER it so they land first. After deploy, VERIFY with `iptables -S LUDUS_USER_RULES`
+  # that both ACCEPTs appear ABOVE the REJECT.
+  rules:
+    - name: "Attacker VLAN 99 isolated from all other internal VLANs"
+      vlan_src: 99
+      vlan_dst: all
+      protocol: all
+      ports: all
+      action: REJECT
+    # Initial access: expose ONLY the MES web port on mfg-mes01 (10.12.10.12:80) to the
+    # attacker, modelling a published web service (DNAT). Rest of VLAN 10 stays isolated.
+    - name: "Attacker VLAN 99 -> MFG MES IIS (mfg-mes01:80) initial access"
+      vlan_src: 99
+      vlan_dst: 10
+      ip_last_octet_dst: 12
+      protocol: tcp
+      ports: 80
+      action: ACCEPT
+    - name: "Attacker VLAN 99 -> DMZ VLAN 20 allowed"
+      vlan_src: 99
+      vlan_dst: 20
+      protocol: all
+      ports: all
+      action: ACCEPT
+router:
+  # GEO-correct source IPs (GeoLite2-verified). The extworld box binds client source IPs that
+  # geolocate to EU / Africa / US (companies = stable country IP, web visitors = rotating pool), via
+  # Linux AnyIP on the box. The attacker (Kali, VLAN 99) is SNAT'd to a geo MIX: mostly RU/CN/ME
+  # (overtly suspicious) but ~40% EU/US "VPN/proxy" exits that overlap benign client geo, so source
+  # geo alone can't separate attacker from client. The ip ROUTES that return the client /24s to the
+  # box aren't iptables, so they live in gaky-extworld-routes.service (deploy-extworld/router-routes.sh)
+  # — re-run that after a full router VM rebuild.
+  iptables_commands:
+    # clients: accept forwarding from the external VLAN (bound sources aren't in 10.12.0.0/16)
+    - iptables -C FORWARD -i ens8 -j ACCEPT 2>/dev/null || iptables -I FORWARD -i ens8 -j ACCEPT
+    # the box's own unbound egress still looks external (a NL client IP)
+    - iptables -t nat -C POSTROUTING -s 10.12.98.10/32 -d 10.12.0.0/16 -j SNAT --to-source 84.80.0.250 2>/dev/null || iptables -t nat -A POSTROUTING -s 10.12.98.10/32 -d 10.12.0.0/16 -j SNAT --to-source 84.80.0.250
+    # attacker geo-mix SNAT: RU 25% / CN 20% / IR 15% / GB-VPN 20% / US-VPN 20% (per connection)
+    - iptables -t nat -C POSTROUTING -s 10.12.99.0/24 -d 10.12.0.0/16 -m statistic --mode random --probability 0.25 -j SNAT --to-source 95.173.128.50-95.173.128.90 2>/dev/null || iptables -t nat -A POSTROUTING -s 10.12.99.0/24 -d 10.12.0.0/16 -m statistic --mode random --probability 0.25 -j SNAT --to-source 95.173.128.50-95.173.128.90
+    - iptables -t nat -C POSTROUTING -s 10.12.99.0/24 -d 10.12.0.0/16 -m statistic --mode random --probability 0.267 -j SNAT --to-source 36.110.0.50-36.110.0.90 2>/dev/null || iptables -t nat -A POSTROUTING -s 10.12.99.0/24 -d 10.12.0.0/16 -m statistic --mode random --probability 0.267 -j SNAT --to-source 36.110.0.50-36.110.0.90
+    - iptables -t nat -C POSTROUTING -s 10.12.99.0/24 -d 10.12.0.0/16 -m statistic --mode random --probability 0.273 -j SNAT --to-source 2.144.0.50-2.144.0.90 2>/dev/null || iptables -t nat -A POSTROUTING -s 10.12.99.0/24 -d 10.12.0.0/16 -m statistic --mode random --probability 0.273 -j SNAT --to-source 2.144.0.50-2.144.0.90
+    - iptables -t nat -C POSTROUTING -s 10.12.99.0/24 -d 10.12.0.0/16 -m statistic --mode random --probability 0.5 -j SNAT --to-source 81.2.69.100-81.2.69.150 2>/dev/null || iptables -t nat -A POSTROUTING -s 10.12.99.0/24 -d 10.12.0.0/16 -m statistic --mode random --probability 0.5 -j SNAT --to-source 81.2.69.100-81.2.69.150
+    - iptables -t nat -C POSTROUTING -s 10.12.99.0/24 -d 10.12.0.0/16 -j SNAT --to-source 72.21.1.100-72.21.1.150 2>/dev/null || iptables -t nat -A POSTROUTING -s 10.12.99.0/24 -d 10.12.0.0/16 -j SNAT --to-source 72.21.1.100-72.21.1.150
+    # Kali-1 (10.12.99.1) = primary attacker + Mythic C2: pinned to a FIXED public IP (RU) for a
+    # stable C2 callback. Inserted ABOVE the rotating 99/24 rules so .1 is fixed while kali2 (.2)
+    # keeps rotating; the DNAT makes the C2 reachable at that public IP (1:1 static NAT).
+    - iptables -t nat -C POSTROUTING -s 10.12.99.1 -d 10.12.0.0/16 -j SNAT --to-source 95.173.128.10 2>/dev/null || iptables -t nat -I POSTROUTING 1 -s 10.12.99.1 -d 10.12.0.0/16 -j SNAT --to-source 95.173.128.10
+    - iptables -t nat -C PREROUTING -d 95.173.128.10 -j DNAT --to-destination 10.12.99.1 2>/dev/null || iptables -t nat -A PREROUTING -d 95.173.128.10 -j DNAT --to-destination 10.12.99.1
+
+defaults:
+  ad_domain_functional_level: WinThreshold
+  ad_forest_functional_level: WinThreshold
+  ad_domain_admin: domainadmin
+  ad_domain_admin_password: password
+  ad_domain_user: gaky_user
+  ad_domain_user_password: password
+  ad_domain_safe_mode_password: password
+  timezone: Europe/Brussels

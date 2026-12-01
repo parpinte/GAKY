@@ -1,0 +1,15 @@
+---
+- name: restart elastic-agent linux
+  ansible.builtin.systemd:
+    name: elastic-agent
+    state: restarted
+
+- name: restart elastic-agent windows
+  ansible.windows.win_service:
+    name: "Elastic Agent"
+    state: restarted
+
+- name: reload bind
+  ansible.builtin.systemd:
+    name: named
+    state: reloaded

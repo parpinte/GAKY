@@ -1,0 +1,31 @@
+---
+galaxy_info:
+  role_name: elastic_agent
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Profile-driven STANDALONE Elastic Agent collector for Windows and Debian,
+    shipping to the range's Logstash Beats input (:5044). Replaces the four Beats
+    (Winlogbeat/Filebeat/Auditbeat/Packetbeat) with one agent. A single log_profile
+    variable selects Windows event channels (and, for domain_controller, the AD-attack
+    event IDs) or Linux file inputs. Installs Sysmon on Windows and, for the dns_server
+    profile, ensures BIND9 query logging. Every event is enriched with log_profile,
+    vm_name and scenario_id for labeled telemetry. No Fleet Server / enrollment, so the
+    whole thing is Ansible-only and works offline on the allowlisted range network.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Windows
+      versions:
+        - all
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - elastic_agent
+    - sysmon
+    - windows
+    - debian
+    - siem
+    - ludus
+dependencies: []

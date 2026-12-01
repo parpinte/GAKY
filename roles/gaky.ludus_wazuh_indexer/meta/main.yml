@@ -1,0 +1,22 @@
+---
+galaxy_info:
+  role_name: ludus_wazuh_indexer
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Installs the Wazuh indexer (OpenSearch) on the SOC data node via the Wazuh
+    installation assistant. Generates the multi-node certificate bundle (indexer +
+    manager + dashboard) so the manager role can reuse it, then brings up the
+    single-node indexer cluster. This is the central store for all SOC telemetry.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - wazuh
+    - opensearch
+    - siem
+    - ludus
+dependencies: []

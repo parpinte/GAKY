@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Admin dashboard</h1>
+<p class="muted">Signed in as {{ user.username }} (role: {{ user.role }})</p>
+<div class="stats">
+  <div class="stat"><span>{{ stats.users }}</span>users</div>
+  <div class="stat"><span>{{ stats.orders }}</span>orders</div>
+  <div class="stat"><span>{{ stats.tickets }}</span>tickets</div>
+</div>
+<ul class="adminnav">
+  <li><a href="{{ url_for('admin.users') }}">User management</a></li>
+  <li><a href="{{ url_for('admin.tools') }}">Diagnostics & supplier feed</a></li>
+  <li><a href="{{ url_for('admin.quote_preview') }}">Quote email preview</a></li>
+  <li><a href="{{ url_for('admin.import_config') }}">Import config</a></li>
+</ul>
+{% endblock %}

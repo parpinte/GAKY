@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Search results for: {{ q }}</h1>   {# reflected XSS: q is Markup #}
+{% if error %}<pre class="err">{{ error }}</pre>{% endif %}   {# SQL error disclosure #}
+<div class="grid">
+  {% for r in results %}
+  <a class="card" href="{{ url_for('storefront.product', pid=r.id) }}">
+    <div class="cn">{{ r.name }}</div>
+    <div class="pr">€{{ r.price|money }}</div>
+    <div class="sku">{{ r.sku }}</div>
+  </a>
+  {% endfor %}
+</div>
+{% if not results %}<p>No products matched.</p>{% endif %}
+{% endblock %}

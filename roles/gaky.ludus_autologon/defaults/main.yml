@@ -1,0 +1,7 @@
+---
+# The persona to auto-login on this workstation's console. Set these in the VM's role_vars to
+# the SAME values given to badsectorlabs ludus_ad_misconfigs (ludus_autologon_user/domain/
+# password). user + password are required; domain defaults to the gaky.lab NetBIOS name.
+gaky_autologon_user: ""
+gaky_autologon_domain: "GAKY"
+gaky_autologon_password: ""

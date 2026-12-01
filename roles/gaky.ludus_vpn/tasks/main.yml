@@ -1,0 +1,187 @@
+---
+- name: Install OpenVPN, easy-rsa and iptables
+  ansible.builtin.apt:
+    name:
+      - openvpn
+      - easy-rsa
+      - iptables
+    state: present
+    update_cache: true
+
+- name: Create the easy-rsa CA directory
+  ansible.builtin.command: make-cadir {{ vpn_easyrsa_dir }}
+  args:
+    creates: "{{ vpn_easyrsa_dir }}/easyrsa"
+
+- name: Initialise the PKI
+  ansible.builtin.command: ./easyrsa init-pki
+  args:
+    chdir: "{{ vpn_easyrsa_dir }}"
+    creates: "{{ vpn_easyrsa_dir }}/pki"
+
+- name: Build the CA (no password)
+  ansible.builtin.command: ./easyrsa --batch build-ca nopass
+  args:
+    chdir: "{{ vpn_easyrsa_dir }}"
+    creates: "{{ vpn_easyrsa_dir }}/pki/ca.crt"
+  environment:
+    EASYRSA_BATCH: "1"
+    EASYRSA_REQ_CN: "GAKY-VPN-CA"
+
+- name: Build the server certificate
+  ansible.builtin.command: ./easyrsa --batch build-server-full server nopass
+  args:
+    chdir: "{{ vpn_easyrsa_dir }}"
+    creates: "{{ vpn_easyrsa_dir }}/pki/issued/server.crt"
+  environment:
+    EASYRSA_BATCH: "1"
+
+- name: Generate Diffie-Hellman params (slow, one-time)
+  ansible.builtin.command: ./easyrsa --batch gen-dh
+  args:
+    chdir: "{{ vpn_easyrsa_dir }}"
+    creates: "{{ vpn_easyrsa_dir }}/pki/dh.pem"
+
+- name: Generate the tls-auth key
+  ansible.builtin.command: openvpn --genkey secret /etc/openvpn/ta.key
+  args:
+    creates: /etc/openvpn/ta.key
+
+- name: Ensure server/client config directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /etc/openvpn/server
+    - /etc/openvpn/client
+
+- name: Install the auth-user-pass-verify script
+  ansible.builtin.copy:
+    src: auth-user-pass-verify.sh
+    dest: /etc/openvpn/auth-user-pass-verify.sh
+    mode: "0755"
+
+- name: Read the VPN roster (on the control node)
+  community.general.read_csv:
+    path: "{{ role_path }}/files/vpn-users.csv"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: gaky_vpn_roster
+
+- name: Write the (insecure, plaintext) credentials file
+  ansible.builtin.template:
+    src: credentials.j2
+    dest: /etc/openvpn/credentials
+    mode: "0644"   # world-readable plaintext creds - deliberately insecure
+
+- name: Deploy the OpenVPN server config
+  ansible.builtin.template:
+    src: server.conf.j2
+    dest: /etc/openvpn/server/server.conf
+    mode: "0644"
+  notify: restart openvpn
+
+- name: Enable IPv4 forwarding (persistent)
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/99-gaky-vpn.conf
+    content: "net.ipv4.ip_forward = 1\n"
+    mode: "0644"
+
+- name: Apply sysctl now
+  ansible.builtin.command: sysctl --system
+  changed_when: false
+
+- name: NAT the VPN client subnet out to the corp network
+  ansible.builtin.iptables:
+    table: nat
+    chain: POSTROUTING
+    source: "{{ vpn_subnet }}/24"
+    jump: MASQUERADE
+
+- name: Read the CA cert for the client profile
+  ansible.builtin.slurp:
+    src: "{{ vpn_easyrsa_dir }}/pki/ca.crt"
+  register: vpn_ca_slurp
+
+- name: Read the tls-auth key for the client profile
+  ansible.builtin.slurp:
+    src: /etc/openvpn/ta.key
+  register: vpn_ta_slurp
+
+- name: Generate the client profile (gaky.ovpn)
+  ansible.builtin.template:
+    src: client.ovpn.j2
+    dest: /etc/openvpn/client/gaky.ovpn
+    mode: "0644"
+  vars:
+    vpn_ca_cert: "{{ vpn_ca_slurp.content | b64decode | trim }}"
+    vpn_ta_key: "{{ vpn_ta_slurp.content | b64decode | trim }}"
+
+- name: Enable and start the OpenVPN server
+  ansible.builtin.systemd:
+    name: openvpn-server@server
+    state: started
+    enabled: true
+
+- name: Set the Belgian keyboard layout
+  ansible.builtin.copy:
+    dest: /etc/default/keyboard
+    content: |
+      XKBMODEL="pc105"
+      XKBLAYOUT="be"
+      XKBVARIANT=""
+      XKBOPTIONS=""
+    mode: "0644"
+
+- name: Apply the keyboard layout (best-effort)
+  ansible.builtin.shell: "setupcon --force 2>/dev/null || true; command -v localectl >/dev/null 2>&1 && localectl set-x11-keymap be 2>/dev/null || true"
+  changed_when: false
+  failed_when: false
+
+# ---------------------------------------------------------------------------
+# Self-service VPN portal (Flask on :80). Users download their own .ovpn here.
+# ---------------------------------------------------------------------------
+- name: Install Flask for the self-service portal
+  ansible.builtin.apt:
+    name: [python3-flask]
+    state: present
+    update_cache: true
+  when: vpn_portal_enabled | bool
+
+- name: Create the portal directory
+  ansible.builtin.file:
+    path: /opt/vpn-portal
+    state: directory
+    mode: "0755"
+  when: vpn_portal_enabled | bool
+
+- name: Deploy the portal app
+  ansible.builtin.copy:
+    src: vpn_portal.py
+    dest: /opt/vpn-portal/vpn_portal.py
+    mode: "0755"
+  when: vpn_portal_enabled | bool
+  register: vpn_portal_app
+
+- name: Deploy the portal systemd unit
+  ansible.builtin.template:
+    src: vpn-portal.service.j2
+    dest: /etc/systemd/system/vpn-portal.service
+    mode: "0644"
+  when: vpn_portal_enabled | bool
+  register: vpn_portal_unit
+
+- name: Enable + (re)start the VPN portal
+  ansible.builtin.systemd:
+    name: vpn-portal
+    state: "{{ 'restarted' if (vpn_portal_app is changed or vpn_portal_unit is changed) else 'started' }}"
+    enabled: true
+    daemon_reload: true
+  when: vpn_portal_enabled | bool
+
+- name: Show the portal URL
+  ansible.builtin.debug:
+    msg: "VPN self-service portal: http://{{ vpn_hostname }}/ (sign in with a VPN/AD account to download your .ovpn)"
+  when: vpn_portal_enabled | bool

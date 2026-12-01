@@ -1,0 +1,25 @@
+---
+# gaky.ludus_iris — DFIR-IRIS (open-source SOC incident case-management) via Docker Compose.
+# Deployed on the detect box. Analysts create/track cases, IOCs, timelines; ELK/Wazuh alerts
+# are fed into the IRIS Alerts inbox via its REST API (see the SOC integration plan).
+iris_repo: "https://github.com/dfir-iris/iris-web.git"
+iris_version: "v2.4.20"          # stable tag
+iris_dir: "/opt/iris-web"
+iris_admin_user: "administrator" # DFIR-IRIS default admin login
+iris_admin_password: "GakySOC2026!"
+
+# --- ELK -> IRIS auto-ticketing poller (license-free replacement for the webhook connector) --
+# Webhook connector actions need Gold+; on Basic they never fire. This poller reads the ELK
+# security-alerts index directly and creates IRIS alerts. Runs on this (detect) box. See
+# files/iris-alert-poller.py + [[elk-iris-ticketing]] / [[elk-license-basic]] in memory.
+iris_enable_poller: true
+iris_poller_es_url: "http://10.12.50.16:9200"   # docker-elk ES is PLAIN HTTP on 9200 (https -> SSL WRONG_VERSION_NUMBER, poller creates 0 tickets)
+iris_poller_es_user: "elastic"
+iris_poller_es_pass: "changeme"
+iris_poller_es_index: ".alerts-security.alerts-default"
+iris_poller_url: "https://127.0.0.1"          # IRIS nginx on the same box
+iris_poller_severities: "high,critical"
+iris_poller_interval: 60                        # seconds between polls
+iris_poller_customer_id: 1
+iris_poller_db_container: "iriswebapp_db"       # holds the admin api_key (user table, id 1)
+iris_poller_db_name: "iris_db"

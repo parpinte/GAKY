@@ -1,0 +1,60 @@
+---
+# gaky.ludus_timesync — pin every Windows clock to a reliable in-range NTP source.
+#
+# WHY THIS EXISTS
+# The domain's time authority (the PDC emulator) was free-running with NO NTP source and drifted
+# ~1 hour ahead of true UTC. Every domain-joined Windows box syncs its clock from that hierarchy,
+# so they ALL inherited the skew — and every Windows-origin dataset (windows.*, system.*, and the
+# agents on those boxes) landed ~1h in the future, while the Linux boxes/sensors (host kvm-clock)
+# stayed correct. A 1h skew also breaks Kerberos (5-min tolerance). The durable fix is a real time
+# source: chrony on the router serving the range (deploy-timesync/setup-router-ntp.sh), and every
+# Windows box disciplined to it here. DCs are additionally marked /reliable so the domain follows.
+#
+# Linux guests are intentionally NOT touched: under KVM they already hold true UTC from the host
+# clock. (If you ever want them on the same source, point systemd-timesyncd/chrony at the router.)
+
+- name: Configure w32time against the range NTP source (Windows only)
+  when: ansible_os_family == "Windows"
+  block:
+
+    - name: Detect domain-controller role
+      ansible.windows.win_shell: '(Get-CimInstance Win32_ComputerSystem).DomainRole'
+      changed_when: false
+      register: gaky_ts_role
+
+    - name: Point w32time at the range NTP server, allow the step, resync
+      ansible.windows.win_shell: |
+        $ntp = '{{ timesync_ntp_server }}'
+        $isDC = [int]('{{ gaky_ts_role.stdout | trim }}') -ge 4   # DomainRole 4/5 = backup/primary DC
+        $rel  = if ($isDC) { 'yes' } else { 'no' }                # only DCs advertise as reliable
+        w32tm /config /manualpeerlist:"$ntp,0x8" /syncfromflags:manual /reliable:$rel /update | Out-Null
+        {% if timesync_allow_large_step %}
+        # reg.exe handles the full 0xFFFFFFFF DWORD cleanly (Set-ItemProperty mis-types it as int32)
+        reg add "HKLM\SYSTEM\CurrentControlSet\Services\W32Time\Config" /v MaxPosPhaseCorrection /t REG_DWORD /d 0xFFFFFFFF /f | Out-Null
+        reg add "HKLM\SYSTEM\CurrentControlSet\Services\W32Time\Config" /v MaxNegPhaseCorrection /t REG_DWORD /d 0xFFFFFFFF /f | Out-Null
+        {% endif %}
+        Restart-Service w32time
+        Start-Sleep -Seconds 2
+        w32tm /resync /rediscover | Out-Null
+        Start-Sleep -Seconds 2
+        'UTC={0:o}  SOURCE={1}' -f (Get-Date).ToUniversalTime(), (w32tm /query /source)
+      register: gaky_ts_cfg
+      changed_when: true
+
+    - name: Restart Sysmon so it re-reads the corrected clock/timezone
+      # Sysmon stamps its own UtcTime from a time/timezone offset captured at SERVICE START. If the
+      # host clock or timezone is changed while Sysmon runs (e.g. this role correcting a skew, or the
+      # per-persona timezone being set after Sysmon came up), Sysmon keeps emitting the OLD offset —
+      # so windows.sysmon_operational lands ~1h off even though the system clock and every other
+      # channel are correct. A restart is the only thing that clears it. No-op if Sysmon isn't present.
+      ansible.windows.win_shell: |
+        $svc = Get-CimInstance Win32_Service | Where-Object { $_.Name -match 'Sysmon' }
+        foreach ($s in $svc) { Restart-Service -Name $s.Name -Force -ErrorAction SilentlyContinue }
+        'sysmon: ' + (($svc | ForEach-Object { $_.Name }) -join ',' )
+      register: gaky_ts_sysmon
+      failed_when: false
+      changed_when: true
+
+    - name: Show resulting clock + time source
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: {{ gaky_ts_cfg.stdout | trim }} | {{ gaky_ts_sysmon.stdout | trim }}"

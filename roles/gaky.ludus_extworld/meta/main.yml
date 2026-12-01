@@ -1,0 +1,22 @@
+---
+galaxy_info:
+  role_name: ludus_extworld
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    External-world simulator: a multi-domain docker-mailserver hosting many outside
+    companies' mail domains, plus ext-sendmail.py (sends AS a company contact straight
+    to GAKY's mail server) and an inbox-reader for GAKY's replies. Driven through GHOSTS
+    (n8n "External World" workflow). Phase 2 adds web orders + per-company source IPs.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - mail
+    - external
+    - ludus
+    - ghosts
+dependencies: []

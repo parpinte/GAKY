@@ -1,0 +1,16 @@
+---
+# gaky.ludus_ghosts_build — build the PATCHED GHOSTS Windows client on GK-BUILD01 (VS2022 box)
+# and fetch the two changed assemblies to the Ansible control node, where gaky.ludus_ghosts_agent
+# picks them up (ghosts_use_patched_client) to swap over the stock client on each workstation.
+# Recipe + patches reconstructed from the ghosts-tier3-source-fixes memory + exact v9.0.0 source.
+#
+# BUILD01 must have (set in range-config: visual_studio_version 2022 + choco nuget.commandline):
+#   VS2022 (MSBuild 17.x) · nuget.commandline · this role also installs netfx-4.6.2-devpack + .NET SDK 8.
+# .NET SDK 10 must NOT be the selected SDK (needs MSBuild >=18); global.json pins SDK 8.
+
+ghosts_build_repo: "https://github.com/cmu-sei/GHOSTS.git"
+ghosts_build_tag: "v9.0.0"                 # the tag the range client is built from (NOT HEAD)
+ghosts_build_root: 'C:\build\GHOSTS'
+ghosts_build_dotnet_sdk_version: "8.0.424" # global.json pin (rollForward latestFeature)
+# Where the two built artifacts are fetched to on the control node (agent role reads from here).
+ghosts_build_fetch_dir: "/tmp/gaky-ghosts-patched"

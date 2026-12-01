@@ -1,0 +1,183 @@
+---
+- name: Drop the Belgian input-locale definition
+  ansible.windows.win_copy:
+    content: "{{ lookup('template', 'be-keyboard.xml.j2') }}"
+    dest: 'C:\Windows\Temp\be-keyboard.xml'
+
+# Imports the Belgian French input locale and copies it to the default (new-user) and
+# system (logon-screen) accounts — so every user gets the Belgian keyboard.
+- name: Apply the Belgian keyboard for all users (intl.cpl import)
+  ansible.windows.win_shell: 'control.exe intl.cpl,, /f:"C:\Windows\Temp\be-keyboard.xml"'
+  changed_when: true
+  failed_when: false   # control.exe is fire-and-forget and can return non-zero even on success
+
+# Belt-and-braces: set it for the current profile too.
+- name: Set Belgian French for the current user's language list
+  ansible.windows.win_shell: |
+    $list = New-WinUserLanguageList fr-BE
+    Set-WinUserLanguageList $list -Force
+  changed_when: true
+  failed_when: false
+
+# Reliable path: set the Preload for the logon screen (.DEFAULT) so new sessions get
+# Belgian French AZERTY (0000080c) — intl.cpl alone is flaky.
+- name: Set Belgian French (0000080c) as the logon-screen / default input
+  ansible.windows.win_regedit:
+    path: 'HKU:\.DEFAULT\Keyboard Layout\Preload'
+    name: "1"
+    data: "0000080c"
+    type: string
+  failed_when: false
+
+# CRITICAL: HKU:\.DEFAULT is only the logon-screen/SYSTEM profile — NOT the template
+# for NEW user profiles. Without this, every freshly-created profile (e.g. the autologon
+# persona at first logon) starts as US QWERTY (00000409) regardless of .DEFAULT. Load the
+# Default User hive and set Belgian AZERTY there so new profiles inherit it.
+- name: Set Belgian French (0000080c) in the Default User profile template (new profiles)
+  ansible.windows.win_shell: |
+    reg load "HKU\GAKYDEF" C:\Users\Default\NTUSER.DAT
+    reg add "HKU\GAKYDEF\Keyboard Layout\Preload" /v 1 /t REG_SZ /d 0000080c /f
+    reg unload "HKU\GAKYDEF"
+  failed_when: false
+  changed_when: true
+
+# Enforce it for WHOEVER logs in (incl. the autologon persona) on every logon —
+# runs in the user's own context, so the live session becomes AZERTY after login.
+- name: Enforce the Belgian keyboard at every user logon (Run key)
+  ansible.windows.win_regedit:
+    path: 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
+    name: GAKY-BE-Keyboard
+    data: 'powershell -WindowStyle Hidden -Command "Set-WinUserLanguageList fr-BE -Force"'
+    type: string
+
+# ============================================================================================
+# TIME HARDENING (same role because it runs on every Windows box incl. all DCs, zero churn).
+# Root cause of the 2026-10 "domain not available" incident: after the shared Proxmox host
+# power-cycles, Windows VMs booted with a clock offset (KVM presents the RTC in UTC; without
+# RealTimeIsUniversal Windows reads it as local time -> +CEST hours), a DC came up skewed,
+# which broke inter-DC Kerberos/replication and the forest-root DC's clean startup.
+# ============================================================================================
+# (1) Treat the hardware clock as UTC — the actual fix for the boot-time offset.
+- name: Time — set RealTimeIsUniversal (treat the VM RTC as UTC, no CEST offset on cold boot)
+  ansible.windows.win_regedit:
+    path: 'HKLM:\SYSTEM\CurrentControlSet\Control\TimeZoneInformation'
+    name: RealTimeIsUniversal
+    data: 1
+    type: dword
+  failed_when: false
+
+# (2) Belt-and-braces: force a time resync at every boot (self-heals any residual drift before
+# Kerberos/replication need it). SYSTEM scheduled task at startup; native PS (no extra collection).
+- name: Time — boot-time w32tm resync scheduled task (self-heal drift)
+  ansible.windows.win_shell: |
+    $ErrorActionPreference = 'Stop'
+    $action    = New-ScheduledTaskAction -Execute 'w32tm.exe' -Argument '/resync /rediscover /force'
+    $trigger   = New-ScheduledTaskTrigger -AtStartup
+    $trigger2  = New-ScheduledTaskTrigger -AtStartup; $trigger2.Delay = 'PT90S'   # retry once after network/AD is up
+    $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+    $settings  = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    Register-ScheduledTask -TaskName 'GAKY-TimeResync' -Action $action -Trigger @($trigger,$trigger2) `
+      -Principal $principal -Settings $settings -Force | Out-Null
+  changed_when: true
+  failed_when: false
+
+# ============================================================================================
+# DATASET DE-NOISING — kill the Ludus "range connectivity indicator" (same role: runs on every
+# Windows box incl. DCs, zero churn).
+# Ludus deploy drops C:\ludus\background\set-bg.ps1 and a local HKLM..\Run value "bginfo" that
+# launches it at every logon. set-bg.ps1 is an infinite `while(1){ Start-Sleep 30; bginfo.exe }`
+# loop (red=internet / green=isolated wallpaper) — and it resets $current_color INSIDE the loop,
+# so it re-spawns bginfo.exe every 30s unconditionally. Measured at ~8.5k process-creation events
+# per 6h across the range — the single largest Sysmon EID-1 source and a glaring generator
+# artifact in the dataset. It is purely cosmetic, so we remove the launcher and stop the loop.
+# The Run value is a plain local key (NOT GPO/Registry.pol delivered), so removing it is durable;
+# a full `ludus range deploy` re-creates it, which is why this task re-applies the removal.
+- name: De-noise — remove the bginfo connectivity-indicator Run key
+  ansible.windows.win_regedit:
+    path: 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
+    name: bginfo
+    state: absent
+  failed_when: false
+
+- name: De-noise — stop any running set-bg.ps1 loop and bginfo.exe
+  ansible.windows.win_shell: |
+    Get-CimInstance Win32_Process |
+      Where-Object { $_.CommandLine -like '*set-bg*' } |
+      ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Get-Process bginfo -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  changed_when: true
+  failed_when: false
+
+# -------- Permanent autologon (remove the finite AutoLogonCount) -----------------------------
+# Ludus/badsectorlabs configures autologon with an AutoLogonCount, which Windows DECREMENTS on
+# every boot and, at 0, disables autologon and PURGES the stored password — so after enough
+# reboots (and the GHOSTS reboot action burns through them) a box stops auto-logging-in, sits at
+# the logon screen, and goes silent in the dataset. Make autologon permanent: keep it enabled and
+# drop AutoLogonCount so it never expires. The stored password (registry DefaultPassword on
+# workstations, LSA secret on servers/DCs) is left intact, so no password re-entry is ever needed.
+- name: Autologon — ensure it stays enabled
+  ansible.windows.win_regedit:
+    path: 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+    name: AutoAdminLogon
+    data: "1"
+    type: string
+  failed_when: false
+
+- name: Autologon — remove the finite AutoLogonCount so autologon never expires
+  ansible.windows.win_regedit:
+    path: 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+    name: AutoLogonCount
+    state: absent
+  failed_when: false
+
+# -------- Never lock the session (autologon lands on an unlocked desktop) ---------------------
+# After autologon the session must STAY unlocked: the console should never ask for a password,
+# and GHOSTS browser/UI handlers need a live interactive desktop (a lock screen breaks them).
+# Disable the inactivity lock, the secure screensaver, and "require sign-in on wake", and remove
+# the ability to lock the workstation. Machine-wide + Default User hive so every persona profile
+# inherits it on a clean deploy.
+- name: No-lock — disable machine inactivity timeout lock
+  ansible.windows.win_regedit:
+    path: 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+    name: InactivityTimeoutSecs
+    data: 0
+    type: dword
+  failed_when: false
+
+- name: No-lock — never require a password on wake / never sleep the display
+  ansible.windows.win_shell: |
+    powercfg /SETACVALUEINDEX SCHEME_CURRENT SUB_NONE CONSOLELOCK 0
+    powercfg /SETDCVALUEINDEX SCHEME_CURRENT SUB_NONE CONSOLELOCK 0
+    powercfg -change -monitor-timeout-ac 0
+    powercfg -change -monitor-timeout-dc 0
+    powercfg -change -standby-timeout-ac 0
+    powercfg -change -standby-timeout-dc 0
+    powercfg /SETACTIVE SCHEME_CURRENT
+  changed_when: true
+  failed_when: false
+
+- name: No-lock — Default User hive (new profiles inherit no screensaver / no lock)
+  ansible.windows.win_shell: |
+    reg load "HKU\GAKYDEF" C:\Users\Default\NTUSER.DAT
+    reg add "HKU\GAKYDEF\Control Panel\Desktop" /v ScreenSaveActive /t REG_SZ /d 0 /f
+    reg add "HKU\GAKYDEF\Control Panel\Desktop" /v ScreenSaverIsSecure /t REG_SZ /d 0 /f
+    reg add "HKU\GAKYDEF\Control Panel\Desktop" /v ScreenSaveTimeOut /t REG_SZ /d 0 /f
+    reg add "HKU\GAKYDEF\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" /v DisableLockWorkstation /t REG_DWORD /d 1 /f
+    reg unload "HKU\GAKYDEF"
+  changed_when: true
+  failed_when: false
+
+# Apply the same to every EXISTING loaded user profile (the autologon persona is logged in at
+# deploy time), so the running session also stops locking without waiting for a new profile.
+- name: No-lock — apply to all currently-loaded user hives
+  ansible.windows.win_shell: |
+    Get-ChildItem Registry::HKEY_USERS | Where-Object { $_.Name -match 'S-1-5-21-\d' -and $_.Name -notmatch '_Classes$' } | ForEach-Object {
+      $b = "Registry::" + $_.Name
+      New-Item -Path "$b\Control Panel\Desktop" -Force | Out-Null
+      Set-ItemProperty "$b\Control Panel\Desktop" -Name ScreenSaveActive -Value "0" -Type String -ErrorAction SilentlyContinue
+      Set-ItemProperty "$b\Control Panel\Desktop" -Name ScreenSaverIsSecure -Value "0" -Type String -ErrorAction SilentlyContinue
+      New-Item -Path "$b\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" -Force | Out-Null
+      Set-ItemProperty "$b\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" -Name DisableLockWorkstation -Value 1 -Type DWord -ErrorAction SilentlyContinue
+    }
+  changed_when: true
+  failed_when: false

@@ -1,0 +1,29 @@
+APP_NAME = GAKY Dev Git
+RUN_USER = git
+RUN_MODE = prod
+
+[server]
+DOMAIN           = {{ gitea_domain }}
+HTTP_PORT        = {{ gitea_http_port }}
+ROOT_URL         = {{ gitea_root_url }}
+DISABLE_SSH      = false
+SSH_PORT         = 22
+LFS_START_SERVER = true
+
+[database]
+DB_TYPE = sqlite3
+PATH    = {{ gitea_work_dir }}/data/gitea.db
+
+[repository]
+ROOT = {{ gitea_work_dir }}/data/gitea-repositories
+
+[service]
+DISABLE_REGISTRATION = true
+
+[security]
+INSTALL_LOCK = true
+
+[log]
+ROOT_PATH = {{ gitea_work_dir }}/log
+MODE      = file
+LEVEL     = Info

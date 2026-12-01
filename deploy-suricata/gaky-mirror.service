@@ -1,0 +1,12 @@
+[Unit]
+Description=GAKY SPAN mirror (tc mirred VLANs -> gretap mirror0 -> SOC sensor)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/gaky-mirror.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

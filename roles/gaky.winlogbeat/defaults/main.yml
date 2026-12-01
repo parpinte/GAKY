@@ -1,0 +1,64 @@
+---
+# ===================== Global knobs (override in range-config role_vars) =====================
+beats_version: "8.15.3"                       # aligned to ELK 8.x
+beats_logstash_host: "10.12.40.16:5044"       # the ELK box's Logstash Beats input
+scenario_id: "baseline"                       # label stamped on every event (dataset labeling)
+log_profile: "windows_generic"                # which profile below to apply (set per VM)
+
+# Elasticsearch (used ONLY to install the Winlogbeat ingest pipelines - see below).
+# Winlogbeat's Security/Sysmon/PowerShell ECS normalization runs as ES ingest pipelines,
+# which the Beat only auto-installs via the ES output. We ship via Logstash, so we install
+# them here once and Logstash routes events through them (see gaky.ludus_elk logstash.conf).
+beats_es_host: "10.12.40.16:9200"
+beats_es_user: "elastic"
+beats_es_password: "changeme"
+winlogbeat_install_pipelines: true
+
+# Sysmon is required to populate the Sysmon/Operational channel.
+winlogbeat_install_sysmon: true
+winlogbeat_sysmon_zip_url: "https://download.sysinternals.com/files/Sysmon.zip"
+winlogbeat_sysmon_config_url: "https://raw.githubusercontent.com/SwiftOnSecurity/sysmon-config/master/sysmonconfig-export.xml"
+
+# Winlogbeat package (zip -> Program Files -> install-service ps1).
+winlogbeat_zip_url: "https://artifacts.elastic.co/downloads/beats/winlogbeat/winlogbeat-{{ beats_version }}-windows-x86_64.zip"
+winlogbeat_install_dir: 'C:\Program Files\winlogbeat-{{ beats_version }}-windows-x86_64'
+
+# ===================== Channels collected on EVERY Windows box =====================
+winlogbeat_base_channels:
+  - name: "Microsoft-Windows-Sysmon/Operational"
+  - name: "Microsoft-Windows-PowerShell/Operational"
+  - name: "Windows PowerShell"
+  - name: "System"
+  - name: "Application"
+
+# ===================== Profile dictionary =====================
+# Add a new profile = add ONE entry here. The template loops base + profile channels,
+# so no per-profile conditionals live in the template.
+winlogbeat_profiles:
+
+  domain_controller:
+    channels:
+      # AD attack-detection event IDs: Kerberos (roasting/spray), auth, account &
+      # group management, computer accounts, object mod / DCSync / replication,
+      # rights/policy changes, and audit-log-cleared.
+      - name: "Security"
+        event_id: "4624, 4625, 4634, 4647, 4648, 4672, 4776, 4964,
+                   4768, 4769, 4771, 4772,
+                   4720, 4722, 4723, 4724, 4725, 4726, 4738, 4740, 4767, 4781,
+                   4727, 4728, 4729, 4731, 4732, 4733, 4737, 4754, 4755, 4756,
+                   4741, 4742, 4743,
+                   4662, 5136, 5137, 5141,
+                   4670, 4703, 4704, 4739, 1102"
+      - name: "Directory Service"
+      - name: "Microsoft-Windows-DNS-Server/Operational"
+
+  workstation:
+    channels:
+      - name: "Security"
+        event_id: "4624, 4625, 4634, 4648, 4672, 4688, 4720, 4728, 4732, 4740, 1102"
+      - name: "Microsoft-Windows-TerminalServices-LocalSessionManager/Operational"
+      - name: "Microsoft-Windows-Windows Defender/Operational"
+      - name: "Microsoft-Windows-TaskScheduler/Operational"
+
+  windows_generic:        # base channels only (member servers with no special role)
+    channels: []

@@ -1,0 +1,183 @@
+---
+- name: Fail if an unknown Linux log_profile was requested
+  ansible.builtin.assert:
+    that: log_profile in elastic_agent_linux_profiles
+    fail_msg: "log_profile '{{ log_profile }}' is not a Linux profile: {{ elastic_agent_linux_profiles.keys() | list }}"
+
+# ============ dns_server: make sure BIND actually logs queries ============
+# BIND allows only ONE logging{} clause; gaky.ludus_dns may already define one -
+# so only add ours if none exists, to avoid a duplicate-block config error.
+- name: BIND query logging (dns_server profile)
+  when: (elastic_agent_linux_profiles[log_profile].ensure_bind_logging | default(false)) | bool
+  block:
+    - name: Check for an existing BIND logging clause
+      ansible.builtin.shell: |
+        set -o pipefail
+        grep -REl 'logging[[:space:]]*\{' /etc/bind/ 2>/dev/null || true
+      args:
+        executable: /bin/bash
+      register: ea_bind_logging
+      changed_when: false
+
+    - name: Add query logging only if none is configured
+      when: ea_bind_logging.stdout | trim == ""
+      block:
+        - name: Create the BIND log directory
+          ansible.builtin.file:
+            path: "{{ elastic_agent_bind_log_dir }}"
+            state: directory
+            owner: bind
+            group: bind
+            mode: "0755"
+
+        - name: Deploy the query-logging clause
+          ansible.builtin.copy:
+            dest: /etc/bind/named.conf.log
+            mode: "0644"
+            content: |
+              logging {
+                channel query_log {
+                  file "{{ elastic_agent_bind_log_dir }}/query.log" versions 3 size 20m;
+                  severity info;
+                  print-time yes;
+                };
+                category queries { query_log; };
+              };
+          notify: reload bind
+
+        - name: Include the clause from named.conf.local
+          ansible.builtin.lineinfile:
+            path: /etc/bind/named.conf.local
+            line: 'include "/etc/bind/named.conf.log";'
+            state: present
+            create: true
+            mode: "0644"
+          notify: reload bind
+
+# ============ Install the standalone Elastic Agent (.deb) ============
+# rsyslog is REQUIRED: the base inputs read /var/log/syslog + /var/log/auth.log. The Ubuntu
+# 24.04 DESKTOP template (dev boxes) ships journald-only with NO rsyslog, so those files never
+# exist and the box ships nothing -> it's invisible in ELK. Install rsyslog so the files are
+# produced on every Linux box (Debian servers already have it; this is idempotent there).
+- name: Install prerequisites (rsyslog so syslog/auth.log exist for the agent to read)
+  ansible.builtin.apt:
+    name: [curl, ca-certificates, rsyslog]
+    state: present
+    update_cache: true
+
+- name: Ensure rsyslog is running and enabled (creates /var/log/syslog + auth.log)
+  ansible.builtin.systemd:
+    name: rsyslog
+    state: started
+    enabled: true
+
+# The agent's audit/auditd input loads execve rules into the kernel and reads the audit
+# netlink directly. Only ONE process may own that netlink, so the auditd DAEMON must be
+# stopped + masked or the agent input errors ("failed to get audit status: device busy").
+- name: Disable the auditd daemon so the Elastic Agent owns the audit netlink (execve collection)
+  when: (elastic_agent_collect_execve | default(true)) | bool
+  ansible.builtin.systemd:
+    name: auditd
+    state: stopped
+    enabled: false
+    masked: true
+  failed_when: false
+
+# Keep a chatty box from filling its disk. On dev-1/dev-2 a 43 GB /var/log/syslog.1 (never
+# compressed/pruned) plus journald with no cap took the disk to 100% -> rsyslog then failed with
+# "No space left on device" -> /var/log/syslog + auth.log went to 0 bytes -> the agent shipped
+# nothing and the box looked dead in ELK. Cap both journald and the rsyslog text logs by SIZE
+# (not just daily rotation) so this cannot recur.
+- name: Ensure the journald drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Cap systemd-journald disk usage
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/10-gaky-cap.conf
+    content: |
+      # Managed by gaky.elastic_agent — bound journald so it can't fill the disk.
+      [Journal]
+      SystemMaxUse={{ gaky_journald_max_use | default('500M') }}
+      RuntimeMaxUse=200M
+    owner: root
+    group: root
+    mode: '0644'
+  register: gaky_journald_cap
+
+- name: Restart systemd-journald to apply the cap
+  ansible.builtin.systemd:
+    name: systemd-journald
+    state: restarted
+  when: gaky_journald_cap is changed
+
+- name: Size-cap the rsyslog text logs (logrotate drop-in)
+  ansible.builtin.copy:
+    dest: /etc/logrotate.d/gaky-syslog-cap
+    content: |
+      # Managed by gaky.elastic_agent — rotate by SIZE + compress so /var/log/syslog, auth.log,
+      # kern.log can never grow to tens of GB (the dev-box disk-fill root cause).
+      /var/log/syslog /var/log/auth.log /var/log/kern.log /var/log/messages {
+          su root adm
+          rotate {{ gaky_syslog_rotate | default(4) }}
+          maxsize {{ gaky_syslog_maxsize | default('200M') }}
+          daily
+          missingok
+          notifempty
+          compress
+          delaycompress
+          sharedscripts
+          postrotate
+              /usr/lib/rsyslog/rsyslog-rotate 2>/dev/null || systemctl kill -s HUP rsyslog 2>/dev/null || true
+          endscript
+      }
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Download the Elastic Agent .deb
+  ansible.builtin.get_url:
+    url: "{{ elastic_agent_linux_deb_url }}"
+    dest: "/tmp/elastic-agent-{{ beats_version }}-amd64.deb"
+    mode: "0644"
+
+- name: Install the Elastic Agent package
+  ansible.builtin.apt:
+    deb: "/tmp/elastic-agent-{{ beats_version }}-amd64.deb"
+    state: present
+
+- name: Deploy the standalone agent config (profile {{ log_profile }})
+  ansible.builtin.template:
+    src: elastic-agent.yml.j2
+    dest: /etc/elastic-agent/elastic-agent.yml
+    mode: "0600"
+  notify: restart elastic-agent linux
+
+# systemd runs elastic-agent as root at boot (independent of any interactive login).
+# A drop-in guarantees it restarts on failure so it can never be left stopped.
+- name: Ensure the systemd drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/system/elastic-agent.service.d
+    state: directory
+    mode: "0755"
+
+- name: Force Elastic Agent to auto-restart on failure
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/elastic-agent.service.d/10-restart.conf
+    mode: "0644"
+    content: |
+      [Service]
+      Restart=always
+      RestartSec=10
+  notify: restart elastic-agent linux
+
+- name: Ensure Elastic Agent is enabled and running (starts at boot as root)
+  ansible.builtin.systemd:
+    name: elastic-agent
+    state: started
+    enabled: true
+    daemon_reload: true

@@ -1,0 +1,116 @@
+---
+- name: Install Docker Engine (Debian repo) + prerequisites
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - ca-certificates
+      - curl
+    state: present
+    update_cache: true
+
+- name: Ensure Docker is running and enabled
+  ansible.builtin.systemd:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Ensure the Docker CLI-plugins directory exists
+  ansible.builtin.file:
+    path: /usr/local/lib/docker/cli-plugins
+    state: directory
+    mode: "0755"
+
+- name: Install Docker Compose v2 as a CLI plugin
+  ansible.builtin.get_url:
+    url: "https://github.com/docker/compose/releases/download/v2.29.7/docker-compose-linux-x86_64"
+    dest: /usr/local/lib/docker/cli-plugins/docker-compose
+    mode: "0755"
+
+- name: Create OpenCloud directories (owned by container UID/GID 1000)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "1000"
+    group: "1000"
+    mode: "0755"
+  loop:
+    - "{{ opencloud_base_dir }}"
+    - "{{ opencloud_base_dir }}/config"
+    - "{{ opencloud_base_dir }}/data"
+
+- name: Resolve the public hostname to localhost on this box (for the API calls below)
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    line: "127.0.0.1 {{ opencloud_domain }}"
+    state: present
+
+- name: Deploy the OpenCloud compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ opencloud_base_dir }}/docker-compose.yml"
+    mode: "0644"
+
+- name: Pull and start the OpenCloud stack
+  ansible.builtin.command:
+    cmd: docker compose up -d
+    chdir: "{{ opencloud_base_dir }}"
+  register: oc_up
+  changed_when: "'Started' in oc_up.stderr or 'Created' in oc_up.stderr or 'Recreated' in oc_up.stderr"
+
+- name: Wait for the OpenCloud Graph API to be ready (init can take a few minutes)
+  ansible.builtin.uri:
+    url: "https://{{ opencloud_domain }}:{{ opencloud_http_port }}/graph/v1.0/users"
+    user: admin
+    password: "{{ opencloud_admin_password }}"
+    force_basic_auth: true
+    validate_certs: false
+    status_code: 200
+  register: oc_ready
+  until: oc_ready.status == 200
+  retries: 40
+  delay: 15
+
+- name: Read the file-share roster (on the control node)
+  community.general.read_csv:
+    path: "{{ role_path }}/files/files-users.csv"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: gaky_fs_roster
+
+- name: Provision file-share users via the LibreGraph API
+  ansible.builtin.uri:
+    url: "https://{{ opencloud_domain }}:{{ opencloud_http_port }}/graph/v1.0/users"
+    method: POST
+    user: admin
+    password: "{{ opencloud_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      onPremisesSamAccountName: "{{ item.username }}"
+      displayName: "{{ item.display_name }}"
+      mail: "{{ item.mail }}"
+      accountEnabled: true
+      passwordProfile:
+        password: "{{ item.password }}"
+        forceChangePasswordNextSignIn: false
+    status_code: [200, 201, 409]     # 409 = already exists (idempotent re-runs)
+    validate_certs: false
+  loop: "{{ gaky_fs_roster.list }}"
+  loop_control:
+    label: "{{ item.username }} ({{ item.strength }})"
+
+- name: Set the Belgian keyboard layout
+  ansible.builtin.copy:
+    dest: /etc/default/keyboard
+    content: |
+      XKBMODEL="pc105"
+      XKBLAYOUT="be"
+      XKBVARIANT=""
+      XKBOPTIONS=""
+    mode: "0644"
+
+- name: Apply the keyboard layout (best-effort)
+  ansible.builtin.shell: "setupcon --force 2>/dev/null || true; command -v localectl >/dev/null 2>&1 && localectl set-x11-keymap be 2>/dev/null || true"
+  changed_when: false
+  failed_when: false

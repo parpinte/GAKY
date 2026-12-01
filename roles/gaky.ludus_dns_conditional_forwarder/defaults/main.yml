@@ -1,0 +1,7 @@
+---
+# Add a DNS conditional forwarder on a Windows DC so the AD forest can resolve
+# another namespace (e.g. the FreeIPA realm ipa.gaky.lab) — required for the
+# AD↔IPA trust to work (AD side of the cross-forest DNS in the redesign doc §8).
+cf_zone: "gaky.eu"
+cf_servers:
+  - "10.12.20.14"

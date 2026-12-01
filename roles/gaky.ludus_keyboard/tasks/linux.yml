@@ -1,0 +1,19 @@
+---
+- name: Set the Belgian keyboard layout in /etc/default/keyboard
+  ansible.builtin.copy:
+    dest: /etc/default/keyboard
+    content: |
+      XKBMODEL="pc105"
+      XKBLAYOUT="be"
+      XKBVARIANT=""
+      XKBOPTIONS=""
+    mode: "0644"
+  register: kb_default
+
+- name: Apply the console + X11 keymap (best-effort)
+  ansible.builtin.shell: >-
+    setupcon --force 2>/dev/null || true;
+    command -v localectl >/dev/null 2>&1 && localectl set-keymap be 2>/dev/null || true;
+    command -v localectl >/dev/null 2>&1 && localectl set-x11-keymap be 2>/dev/null || true
+  changed_when: false
+  failed_when: false

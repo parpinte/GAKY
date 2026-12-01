@@ -1,0 +1,24 @@
+---
+# OpenCloud container image. NOTE: for the "maximally vulnerable" goal, pin an OLDER
+# release here that has published security advisories (verify before pinning). The
+# default below is a known-working recent tag so the stack deploys cleanly first.
+opencloud_image: opencloudeu/opencloud-rolling
+opencloud_image_tag: "6.2.0"
+
+# Public hostname (resolves to this box .15 via BIND) and the container's HTTPS port.
+opencloud_domain: files.gaky.eu
+opencloud_http_port: 9200
+
+# The public URL OpenCloud advertises (OC_URL — drives the OIDC issuer). For DIRECT access
+# it includes the port; behind gaky.ludus_proxy set it to "https://files.gaky.eu" (no port)
+# so the issuer matches what the browser hits on :443.
+opencloud_public_url: "https://{{ opencloud_domain }}:{{ opencloud_http_port }}"
+
+# ---- INTENTIONALLY INSECURE settings ----
+opencloud_admin_password: "admin"        # default admin / admin
+opencloud_create_demo_users: true         # alan/mary/margaret/dennis/lynn, all password "demo"
+opencloud_disable_password_policy: true   # accept weak/short passwords
+opencloud_public_shares_no_password: true # anonymous public links, no password, no expiry
+opencloud_enable_basic_auth: true         # basic auth on WebDAV/Graph (cleartext over HTTP)
+
+opencloud_base_dir: /opt/opencloud

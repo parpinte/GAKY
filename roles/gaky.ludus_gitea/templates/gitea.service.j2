@@ -1,0 +1,15 @@
+[Unit]
+Description=Gitea (GAKY Dev)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=git
+Group=git
+WorkingDirectory={{ gitea_work_dir }}/
+ExecStart={{ gitea_bin }} web --config {{ gitea_config }}
+Restart=always
+Environment=USER=git HOME=/home/git GITEA_WORK_DIR={{ gitea_work_dir }}
+
+[Install]
+WantedBy=multi-user.target

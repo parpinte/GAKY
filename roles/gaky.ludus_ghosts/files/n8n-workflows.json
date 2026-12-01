@@ -1,0 +1,1945 @@
+[
+  {
+    "updatedAt": "2026-11-23T14:36:49.000Z",
+    "createdAt": "2026-10-30T13:42:42.449Z",
+    "id": "MDgaky0causal01",
+    "name": "Timeline v2 (Model D) - causal",
+    "description": null,
+    "active": true,
+    "isArchived": false,
+    "nodes": [
+      {
+        "id": "manual-trigger",
+        "name": "Manual Trigger",
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          448,
+          384
+        ],
+        "parameters": {}
+      },
+      {
+        "id": "schedule-trigger",
+        "name": "Schedule Trigger",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          0,
+          192
+        ],
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "seconds",
+                "secondsInterval": 30
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "run-webhook",
+        "name": "Run Webhook",
+        "webhookId": "a1b2c3d4-e5f6-7890-gaky-runa",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          448,
+          576
+        ],
+        "parameters": {
+          "path": "gaky-run-d",
+          "options": {}
+        }
+      },
+      {
+        "id": "get-npc-list",
+        "name": "Get NPC List",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 2000,
+        "position": [
+          672,
+          480
+        ],
+        "parameters": {
+          "url": "http://ghosts-api:5000/api/npcs",
+          "options": {}
+        }
+      },
+      {
+        "id": "get-machines",
+        "name": "Get Machines",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 2000,
+        "position": [
+          896,
+          384
+        ],
+        "parameters": {
+          "url": "http://ghosts-api:5000/api/machines",
+          "options": {}
+        }
+      },
+      {
+        "id": "select-random-npc",
+        "name": "Select Random NPC",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          896,
+          1184
+        ],
+        "parameters": {
+          "jsCode": "let items=$input.all();\nlet arr=(items.length===1 && Array.isArray(items[0].json))?items[0].json:items.map(i=>i.json);\nconst extBox=(n)=>String(((n.npcProfile&&n.npcProfile.workstation)||{}).name||'').toLowerCase()==='gaky-extworld';\nlet m=arr.filter(n=>n && n.machineId && !extBox(n));\nif(m.length) arr=m;\nreturn [{json:arr[Math.floor(Math.random()*arr.length)]}];"
+        }
+      },
+      {
+        "id": "get-npc-detail",
+        "name": "Get NPC Detail",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 2000,
+        "position": [
+          1120,
+          1184
+        ],
+        "parameters": {
+          "url": "=http://ghosts-api:5000/api/npcs/{{ $json.id }}",
+          "options": {}
+        }
+      },
+      {
+        "id": "get-npc-knowledge",
+        "name": "Get NPC Knowledge",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 2000,
+        "position": [
+          1344,
+          1184
+        ],
+        "parameters": {
+          "url": "=http://ghosts-api:5000/api/npcs/{{ $('Select Random NPC').item.json.id }}/knowledge",
+          "options": {}
+        }
+      },
+      {
+        "id": "assemble-context",
+        "name": "Assemble Context",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1568,
+          1184
+        ],
+        "parameters": {
+          "jsCode": "\nconst d=$('Get NPC Detail').item.json;\nconst prof=d.npcProfile||{}; const a=prof.attributes||{};\nconst pj=(s,f)=>{try{return JSON.parse(s);}catch(e){return f;}};\nlet kw=$input.all().map(i=>i.json);\nif(kw.length===1 && Array.isArray(kw[0])) kw=kw[0];\nconst know=kw.filter(k=>k&&k.topic);\nconst mname=(prof.workstation||{}).name||'';\nconst persona={npcId:d.id, machineId:d.machineId, username:a.gaky_username,\n  first_name:a.first_name, last_name:a.last_name, email:prof.email,\n  job_role:a.job_role, department:a.department, seniority:a.seniority,\n  work_habits:a.work_habits, personality:a.personality, personality_desc:a.personality_desc, areas_of_expertise:pj(a.areas_of_expertise,[]),\n  hobbies:pj(a.hobbies,[]), frequent_contacts:pj(a.frequent_contacts,[]),\n  machine_name:mname, os:(mname.toLowerCase().indexOf('dev-')>-1?'linux':'windows')};\nconst history=know.sort((x,y)=>y.step-x.step).map(k=>k.topic);\nreturn [{json:{persona, history}}];\n"
+        }
+      },
+      {
+        "id": "get-actions",
+        "name": "Get Actions",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1792,
+          1184
+        ],
+        "parameters": {
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "value": "PjcPj63RCSVQuKUk",
+            "mode": "id",
+            "cachedResultName": "actions"
+          },
+          "returnAll": true
+        }
+      },
+      {
+        "id": "pick-action",
+        "name": "Pick Action",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2016,
+          1184
+        ],
+        "parameters": {
+          "jsCode": "const ctx=$('Assemble Context').first().json; const p=ctx.persona;\nconst hist=(ctx.history||[]).slice(0,10);\n\n// --- rare gated REBOOT (Windows workstations only; ~once/20h per NPC) ---\ntry {\n  const sd=$getWorkflowStaticData('global'); sd.reboots=sd.reboots||{};\n  const nowMs=Date.now(); const isWin=(p.os!=='linux');\n  const elig=isWin && (!sd.reboots[p.npcId] || (nowMs-sd.reboots[p.npcId])>20*3600*1000);\n  if(elig && Math.random()<0.01){\n    sd.reboots[p.npcId]=nowMs;\n    return [{json:{persona:ctx.persona, history:ctx.history, action:'Reboot', mode:'reboot', purpose:'', reqFrom:'', epsilon:0, lastAction:''}}];\n  }\n} catch(e){}\n                 // recent memory, newest first\nconst s=((p.department||'')+' '+(p.job_role||''));\nconst tech=/IT|Dev|SOC|Helpdesk|DevOps|Engineer|Administrator|Analyst|Developer|Sysadmin/i.test(s);\nconst profile=tech?'tech':'nontech';\nconst rows=$input.all().map(i=>i.json).filter(r=>r&&r.action);\nlet acts=rows.filter(r=>r.profile===profile).map(r=>r.action);\nif(!acts.length) acts=['Browsing','Send email','Write document'];\nacts.push('Work on department share');\nif(!tech){ acts=acts.filter(a=>a!=='Remote work'); }   // non-tech roles never remote into servers (SSH)\nconst has=(a)=>acts.indexOf(a)>-1;\nconst rnd=(arr)=>arr[Math.floor(Math.random()*arr.length)];\nconst pick=(a)=> has(a)?a : rnd(acts);\n\n// per-persona spontaneity floor\nconst sen=(p.seniority||'').toLowerCase();\nlet eps=0.35;\nif(/junior|intern|associate/.test(sen)) eps=0.50;\nelse if(/senior|lead|principal|manager|director|chief|head|ceo|cto|cfo/.test(sen)) eps=0.25;\n\n// parse memory entries\nfunction parseRecv(t){ const m=String(t).match(/^\\[Received\\]\\s*from\\s+([^:]+):\\s*(.+)$/i); return m?{from:m[1].trim(),subj:m[2].trim()}:null; }\nfunction parseAct(t){ const m=String(t).match(/^\\[([^\\]]+)\\]/); const a=m?m[1].trim():null; return (a&&a.toLowerCase()==='received')?null:a; }\n\n// map a received request's subject -> the action it implies\nfunction actionForRequest(subj){\n  const x=String(subj).toLowerCase();\n  if(/report|write[- ]?up|document|summary|slide|memo|minutes|proposal/.test(x)) return 'Write document';\n  if(/code|repo|pull request|\\bpr\\b|bug|fix|script|feature|merge|deploy/.test(x)) return has('Write code')?'Write code':'Write document';\n  if(/share|file on|folder|drive|spreadsheet|review the file/.test(x)) return 'Work on department share';\n  if(/look into|research|find out|investigate|read up|check the (site|website|portal)/.test(x)) return 'Browsing';\n  return 'Send email';   // default: acknowledge / reply\n}\n// weighted logical follow-up for the NPC's own last action\nfunction followUp(last){\n  const map={\n    'Write code':[['Write code',0.5],['Work on department share',0.2],['Send email',0.3]],\n    'Browsing':[['Browsing',0.5],['Write document',0.3],['Send email',0.2]],\n    'Write document':[['Send email',0.6],['Work on department share',0.4]],\n    'Work on department share':[['Work on department share',0.4],['Send email',0.3],['Write document',0.3]],\n    'Send email':[['Browsing',0.4],['Write document',0.3],['Send email',0.3]]\n  };\n  const opts=(map[last]||[]).filter(o=>has(o[0])); if(!opts.length) return null;\n  const tot=opts.reduce((a,o)=>a+o[1],0); let r=Math.random()*tot;\n  for(const o of opts){ r-=o[1]; if(r<=0) return o[0]; } return opts[0][0];\n}\n\nconst P_TASK=0.7;\nlet recv=null; for(const t of hist){ const r=parseRecv(t); if(r){ recv=r; break; } }\nconst last=parseAct(hist[0]||'');\nlet action, mode='random', purpose='', reqFrom='';\nif(recv && Math.random()<P_TASK){                         // CAUSAL: act on a received request\n  action=pick(actionForRequest(recv.subj)); mode='task'; purpose=recv.subj; reqFrom=recv.from;\n} else if(last && Math.random()>=eps){                    // CAUSAL: logical follow-up to own last action\n  const fu=followUp(last); if(fu){ action=fu; mode='continuation'; } else { action=rnd(acts); mode='random'; }\n} else {                                                   // spontaneous\n  action=rnd(acts); mode='random';\n}\nreturn [{json:{persona:ctx.persona, history:ctx.history, action, mode, purpose, reqFrom, epsilon:eps, lastAction:(last||'')}}];"
+        }
+      },
+      {
+        "id": "get-projects",
+        "name": "Get Projects",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          2240,
+          1184
+        ],
+        "parameters": {
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "value": "lk61QGRoLdnisEK6",
+            "mode": "id",
+            "cachedResultName": "projects"
+          },
+          "returnAll": true
+        }
+      },
+      {
+        "id": "pick-project",
+        "name": "Pick Project",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2464,
+          1184
+        ],
+        "parameters": {
+          "jsCode": "\nconst ctx=$('Pick Action').first().json; const p=ctx.persona;\nconst rows=$input.all().map(i=>i.json).filter(r=>r&&r.project);\nconst dep=(p.department||'').toLowerCase(); const role=(p.job_role||'').toLowerCase();\nconst keys=['finance','hr','it','dev','soc','exec','mobilia'];\nlet key='company';\nfor(const k of keys){ if(dep.indexOf(k)>-1||role.indexOf(k)>-1){key=k;break;} }\nif((p.machine_name||'').indexOf('mob-')>-1) key='mobilia';\nconst r=Math.random();\nlet project=null, projectDesc='';                  // ~25% non-project (general activity)\nlet pool=[];\nif(r<0.55) pool=rows.filter(x=>x.scope===key);\nelse if(r<0.75) pool=rows.filter(x=>x.scope==='company');\nif(pool.length){ const row=pool[Math.floor(Math.random()*pool.length)]; project=row.project; projectDesc=row.description||''; }\nreturn [{json:{persona:ctx.persona, history:ctx.history, action:ctx.action, project:project, projectDesc:projectDesc}}];\n"
+        }
+      },
+      {
+        "id": "route-action",
+        "name": "Route Action",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.4,
+        "position": [
+          2688,
+          1104
+        ],
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 3
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "Browsing",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                }
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 3
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "Send email",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                }
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 3
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "Write document",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                }
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 3
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "Write code",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                }
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 3
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "Execute command",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                }
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 3
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "Remote work",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                }
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 3
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "Work on department share",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                }
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 3
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.action }}",
+                      "rightValue": "Reboot",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                }
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "get-sites",
+        "name": "Get Sites",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          3360,
+          -416
+        ],
+        "parameters": {
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "value": "Z8Kj4CFQJ2wX01kW",
+            "mode": "id",
+            "cachedResultName": "browse_sites"
+          },
+          "returnAll": true
+        }
+      },
+      {
+        "id": "pick-site",
+        "name": "Pick Site",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3648,
+          -416
+        ],
+        "parameters": {
+          "jsCode": "\nconst p=$('Assemble Context').first().json.persona;\nconst rows=$input.all().map(i=>i.json).filter(r=>r && r.url);\nconst dep=(p.department||'').toLowerCase(); const role=(p.job_role||'').toLowerCase();\nconst keys=['finance','hr','it','dev','soc','exec','mobilia'];\nlet key='default';\nfor(const k of keys){ if(dep.indexOf(k)>-1||role.indexOf(k)>-1){key=k;break;} }\nif((p.machine_name||'').indexOf('mob-')>-1) key='mobilia';\nconst rr=Math.random();\nconst media=rr<0.15;                 // ~15% leisure (music/video)\nconst internal=(!media && rr<0.30);  // ~15% corporate app (OpenCloud/Gitea/webmail/storefront)\nlet pool=[];\nif(media) pool=rows.filter(r=>r.department==='media');\nelse if(internal) pool=rows.filter(r=>r.department==='internal');\nif(!pool.length){ pool=rows.filter(r=>r.department===key); if(!pool.length) pool=rows.filter(r=>r.department==='default'); }\nif(!pool.length) pool=rows;\nconst chosen=pool.length?pool[Math.floor(Math.random()*pool.length)]:{url:'https://www.google.com',department:'default'};\nconst isMedia=chosen.department==='media';\nconst dwellSec=isMedia?(120+Math.floor(Math.random()*360)):(20+Math.floor(Math.random()*70)); // media 2-8min, else 20-90s\nreturn [{json:{persona:p, site:chosen.url, isMedia:isMedia, dwellSec:dwellSec}}];\n"
+        }
+      },
+      {
+        "id": "build-browse",
+        "name": "Build Browse",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3936,
+          -416
+        ],
+        "parameters": {
+          "jsCode": "\nconst p=$json.persona; const site=$json.site; const isMedia=!!$json.isMedia;\nconst jit=(lo,hi)=>Math.round((lo+Math.random()*(hi-lo))*1000);\n// per-page DWELL (ms): the user actually spends time reading each page (longer than before, per request)\nconst pageDwell=()=> isMedia? jit(120,360) : jit(25,70);   // media 2-6 min watch; content pages 25-70s each\n// DEPTH: media = 1 long watch; content = browse 2-4 links DEEP into the same site.\n// GHOSTS \"random\" follows a same-domain link from the current page (LinkManager stickiness); same browser stays open\n// across events, so this is a real multi-page session. On link-poor pages random is a caught no-op (browse still counts).\n// const depth = isMedia?1:(2+Math.floor(Math.random()*3));\nconst depth = 0;\nconst events=[{command:\"browse\",commandArgs:[site],delayAfter:pageDwell(),delayBefore:0}];  // land + read\nfor(let i=1;i<depth;i++){\n  events.push({command:\"random\",commandArgs:[site],delayAfter:pageDwell(),delayBefore:jit(2,6)});  // click a link deeper, pause, read\n}\nconst update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",\n // isheadless=true -> Firefox runs with --headless (no visible window): far less RAM/CPU, fixes box freezing; identical network traffic\n timeLineHandlers:[{handlerType:\"BrowserFirefox\",initial:\"about:blank\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{\"isheadless\":\"true\"},loop:false,\n  timeLineEvents:events}]};\nconst action=$('Pick Action').first().json.action;\nconst totalSec=Math.round(events.reduce((s,e)=>s+(e.delayAfter||0)+(e.delayBefore||0),0)/1000);\nconst label=isMedia?(\"Streamed \"+site+\" (~\"+Math.round(totalSec/60)+\" min)\")\n                   :(\"Browsed \"+site+\" (\"+depth+\" pages deep, ~\"+totalSec+\"s on site)\");\nreturn [{json:{npcId:p.npcId,machineId:p.machineId,action:action,summary:\"[\"+action+\"] \"+label,\n  requestBody:{machineId:p.machineId,type:\"TimelinePartial\",status:\"Active\",update}}}];\n"
+        }
+      },
+      {
+        "id": "prep-email",
+        "name": "Prep Email",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2912,
+          368
+        ],
+        "parameters": {
+          "jsCode": "\nconst p=$json.persona; const hist=$json.history||[];\n// AUTHORITATIVE active-mailbox whitelist from `setup email list` on mail.gaky.eu (2026-08-20). ONLY these\n// local-parts are valid recipients -> the address ALWAYS exists (no bounce, never team@). Regenerate if mailboxes change.\nconst MAILBOXES=['a.jelassi','abelhaj','apetrov','atrabelsi','c.rizzo','d.ricci','dcohen','dkim','fzahra','g.longo','goconnor','hfischer','ikacem','irossi','jberg','kbouazizi','kwright','lhaddad','lmoreau','mchen','mwebb','nbensalah','ochaabane','psharma','r.beckers','r.galli','rklein','rmansour','snguyen','trivera','ygharbi'];\nconst VALID=new Set(MAILBOXES);\nconst meSam=((p.email||'').split('@')[0]||'').toLowerCase();\n// ---- PHASE 2: recipient chosen by the WEIGHTED SOCIAL GRAPH ----------------------------\n// npc_social_connections is weighted from real AD structure (relationship-gen/project_to_ghosts.py):\n// manages/reports_to ~0.66-0.86, shared_group ~0.43-0.52, same_dept ~0.28, floors 0.09-0.23.\n// Drawing proportional to relationshipStatus makes mail volume follow the org chart instead of being\n// uniform, and the edge label rides along as dataset ground truth.\nconst EDGEW=(function(){\n  // rows come from the n8n Data Table `social_edges` (local sqlite - no ghosts-api dependency)\n  let edges=[];\n  try{ edges=$('Get Edges').all().map(i=>i.json).filter(Boolean); }catch(e){ edges=[]; }\n  const out=[];\n  for(const e of edges){\n    if(!e || String(e.src_sam||'').trim().toLowerCase()!==meSam) continue;\n    const sam=String(e.dst_sam||'').trim().toLowerCase();\n    const w=Number(e.weight)||0;\n    if(!sam || sam===meSam || !VALID.has(sam) || w<=0) continue;   // must be a REAL mailbox\n    out.push({sam:sam, w:w, rel:String(e.rel_type||'')});\n  }\n  return out;\n})();\n// SECONDARY: real mailboxes with NO GHOSTS machine - the personas' actual managers plus cross-dept\n// reach (CEO/HR/finance/wksadmin). People do email colleagues whose boxes aren't instrumented.\nconst EXTRAS=['irossi','hfischer','nbensalah','trivera','atrabelsi','kbouazizi','abelhaj']\n  .filter(s=>s!==meSam && VALID.has(s));\nconst OFF_GRAPH=0.15;    // share of mail going to non-NPC colleagues\nlet recipient=null, recipientRel='', recipientWeight=0;\nif(EDGEW.length && Math.random()>=OFF_GRAPH){\n  const total=EDGEW.reduce((s,c)=>s+c.w,0);\n  let r=Math.random()*total;\n  for(const c of EDGEW){ r-=c.w; if(r<=0){ recipient=c.sam; recipientRel=c.rel; recipientWeight=c.w; break; } }\n  if(!recipient){ const c=EDGEW[EDGEW.length-1]; recipient=c.sam; recipientRel=c.rel; recipientWeight=c.w; }\n} else if(EXTRAS.length){\n  recipient=EXTRAS[Math.floor(Math.random()*EXTRAS.length)]; recipientRel='off_graph';\n}\n// FALLBACK (graph unreachable): old behaviour - users logged into GHOSTS machines. Never emit a bad address.\nif(!recipient){\n  let machines=[]; try{ machines=$('Get Machines').first().json; }catch(e){ machines=[]; }\n  if(!Array.isArray(machines)) machines=[machines];\n  const seen=new Set(); const loggedIn=[];\n  for(const m of machines){\n    let u=String((m&&m.currentUsername)||'').trim(); if(!u) continue;\n    u=u.split('\\\\').pop().toLowerCase();            // strip any DOMAIN\\ prefix\n    if(u==='developer'||u===meSam||seen.has(u)||!VALID.has(u)) continue;\n    seen.add(u); loggedIn.push(u);\n  }\n  recipient = loggedIn.length ? loggedIn[Math.floor(Math.random()*loggedIn.length)]\n            : (EXTRAS[0] || MAILBOXES.filter(s=>s!==meSam)[0]);\n  recipientRel='fallback';\n}\n// ---- internal->external initiation: front-office owners sometimes email an external company contact ----\nconst EXTC={customer:['erik.lindqvist@nordic-oak.se','sofia.berg@nordic-oak.se','marie.dubois@brussels-interiors.be'],dealer:['giulia.ricci@lazio-forniture.it','marco.bruno@lazio-forniture.it'],supplier:['hans.weber@deskpro-supplies.de','lena.fischer@deskpro-supplies.de','aino.makinen@timberline-wood.fi'],recruiter:['claire.moreau@talentbridge-hr.eu','david.okonkwo@talentbridge-hr.eu'],finance:['philippe.ledoux@fiduciaire-ledoux.be','anne.laurent@fiduciaire-ledoux.be'],logistics:['stefan.novak@meridian-logistics.eu','paula.costa@meridian-logistics.eu']};\nconst OWNER_TYPES={mwebb:['customer','dealer','logistics'],'r.beckers':['customer','finance'],mchen:['supplier','finance'],'a.jelassi':['dealer','supplier','logistics'],'d.ricci':['customer','dealer'],'c.rizzo':['customer'],goconnor:['recruiter']};\nlet myExt=[]; (OWNER_TYPES[meSam]||[]).forEach(t=>{myExt=myExt.concat(EXTC[t]||[]);});\nlet recipientExternal=false, recipientCompany='';\nif(myExt.length && Math.random()<0.20){ recipient=myExt[Math.floor(Math.random()*myExt.length)]; recipientExternal=true; recipientCompany=recipient.split('@')[1]; recipientRel='external'; }\nconst professional= Math.random()<0.8;\nconst proj=$json.project;   // shared project (or null = general)\n// history entries are tagged, multi-line activity summaries -> clean them into a short single-line email topic\nconst clean=s=>String(s||'')\n  .replace(/\\[[^\\]]*\\]/g,'')                 // strip [tags]\n  .replace(/https?:\\/\\/\\S+/gi,'')            // strip full URLs (never a good email subject)\n  .replace(/\\bwww\\.\\S+/gi,'')                // strip bare www.host tokens\n  .replace(/[*#`_>]/g,'').replace(/[\\r\\n]+/g,' ').replace(/\\s+/g,' ').trim()\n  .split(/[.Ã¢ÂÂ]/)[0].trim().slice(0,60).trim();\n// a topic is unusable if empty, too short, or still looks like a URL/domain\nconst looksBad=t=>!t||t.length<4||/https?:|www\\.|\\.[a-z]{2,}(\\/|$)/i.test(t);\n// prefer real work items: drop history lines that are just website visits/browsing\nconst workHist=hist.filter(h=>!/\\b(brows|visit|website|http|www\\.)/i.test(String(h)));\nconst pickHist=workHist.length?workHist:hist;\nlet topic;\nif(professional){\n  let t = proj ? (\"the '\"+proj+\"' project\") : (pickHist.length ? clean(pickHist[Math.floor(Math.random()*pickHist.length)]) : \"\");\n  topic = (!proj && looksBad(t)) ? \"a current work item\" : t;\n}\nelse { topic = (p.hobbies&&p.hobbies.length) ? p.hobbies[Math.floor(Math.random()*p.hobbies.length)] : \"weekend plans\"; }\nconst r=Math.random();\nconst emailAction = r<0.5?'create':(r<0.8?'reply':'read');  // 50% new / 30% reply / 20% read\n// recipientRel/recipientWeight = the social-graph tie this mail was drawn from (ground truth)\nreturn [{json:{...$json, recipient, topic, professional, emailAction, recipientRel, recipientWeight, recipientExternal, recipientCompany}}];\n"
+        }
+      },
+      {
+        "id": "email-switch",
+        "name": "Email Switch",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.4,
+        "position": [
+          3136,
+          352
+        ],
+        "parameters": {
+          "rules": {
+            "values": [
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 3
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.emailAction }}",
+                      "rightValue": "create",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                }
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 3
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.emailAction }}",
+                      "rightValue": "reply",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                }
+              },
+              {
+                "conditions": {
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 3
+                  },
+                  "conditions": [
+                    {
+                      "leftValue": "={{ $json.emailAction }}",
+                      "rightValue": "read",
+                      "operator": {
+                        "type": "string",
+                        "operation": "equals"
+                      }
+                    }
+                  ],
+                  "combinator": "and"
+                }
+              }
+            ]
+          },
+          "options": {}
+        }
+      },
+      {
+        "id": "build-reply",
+        "name": "Build Reply",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3936,
+          -112
+        ],
+        "parameters": {
+          "jsCode": "\n// TRUE reply: we read a real inbox email (Get Inbox Email), the LLM responded to ITS content, and we send that reply\n// back to the ORIGINAL sender with \"Re: <original subject>\" through the proven Outlook create path.\nconst ie=$('Get Inbox Email').item.json;                 // the email being replied to (or {empty:true})\nconst pe=$('Prep Email').item.json; const p=pe.persona;\nconst action=$('Pick Action').first().json.action;\nif(!ie || ie.empty || !ie.from_addr){\n  // nothing to reply to this tick -> do a realistic \"checked inbox\" read instead of wasting the cycle\n  let u2,s2;\n  if(p.os==='linux'){\n    u2={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",timeLineHandlers:[{handlerType:\"BrowserFirefox\",initial:\"about:blank\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,timeLineEvents:[{command:\"browse\",commandArgs:[\"http://mail.gaky.eu\"],delayAfter:20000,delayBefore:0}]}]};\n    s2=\"Checked webmail (nothing to reply to)\";\n  } else {\n    u2={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",timeLineHandlers:[{handlerType:\"Outlook\",initial:\"\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,timeLineEvents:[{command:\"read\",commandArgs:[],delayAfter:1500,delayBefore:0},{command:\"navigate\",commandArgs:[\"inbox|1\"],delayAfter:0,delayBefore:0}]}]};\n    s2=\"Checked inbox (nothing to reply to)\";\n  }\n  return [{json:{npcId:p.npcId,machineId:p.machineId,action:action,summary:\"[\"+action+\"] \"+s2,requestBody:{machineId:p.machineId,type:\"TimelinePartial\",status:\"Active\",update:u2}}}];\n}       // no inbox email to reply to this tick -> skip cleanly\nlet body=($json.text||\"\").trim();\nbody=body.replace(/^\\s*subject\\s*:.*$/im,'').trim();     // strip any stray Subject line the model added\nif(!body) body=\"Thanks for your email - I'll follow up shortly.\\n\\n\"+(p.first_name||\"\");\n// append the QUOTED original beneath the reply (standard email-client format: response on top, old mail quoted below)\nconst origBody=(ie.body||\"\").trim();\nif(origBody){\n  const hdr=\"On \"+(ie.date||\"a recent date\")+\", \"+(ie.from_name||ie.from_addr)+\" <\"+ie.from_addr+\"> wrote:\";\n  const quoted=origBody.split(/\\r?\\n/).map(l=>\"> \"+l).join(\"\\n\");\n  body = body + \"\\n\\n\" + hdr + \"\\n\" + quoted;\n}\nconst recipient=ie.from_addr;                            // reply goes to whoever SENT the email\nconst origSubj=(ie.subject||\"your email\");\nconst subject=\"Re: \"+origSubj;\nlet update, summary;\nif(p.os==='linux'){\n  // Linux has no Outlook -> Thunderbird compose via Bash (real mail-client reply activity); room for the quoted original\n  const sb=Buffer.from(subject).toString('base64'); const bb=Buffer.from(body).toString('base64'); const cmd=\"python3 /opt/gaky/gaky-linux-sendmail.py '\"+recipient+\"' '\"+sb+\"' '\"+bb+\"'\";\n  update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",\n   timeLineHandlers:[{handlerType:\"Bash\",initial:\"\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,\n    timeLineEvents:[{command:cmd,commandArgs:[],delayAfter:0,delayBefore:0}]}]};\n  summary=\"Replied (Thunderbird) to \"+recipient.split(\"@\")[0]+\" re: \"+origSubj;\n} else {\n  // v1 Outlook handler applies Subject via GetTextBetweenQuotes() -> wrap subject in literal quotes or it lands empty\n  const subjQ='\"'+subject.replace(/\"/g,'').trim()+'\"';\n  update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",\n   timeLineHandlers:[{handlerType:\"Outlook\",initial:\"\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,\n    timeLineEvents:[{command:\"create\",commandArgs:[\"CurrentUser\",recipient,\"\",\"\",subjQ,body,\"PlainText\",\"\"],delayAfter:1500,delayBefore:0},\n                    {command:\"navigate\",commandArgs:[\"inbox|1\"],delayAfter:0,delayBefore:0}]}]};\n  summary=\"Replied to \"+recipient.split(\"@\")[0]+\" re: \"+origSubj;\n}\nreturn [{json:{npcId:p.npcId,machineId:p.machineId,action:action,summary:\"[\"+action+\"] \"+summary,\n  commTo:recipient.split(\"@\")[0], commTopic:subject, commFromNpcId:p.npcId,\n  requestBody:{machineId:p.machineId,type:\"TimelinePartial\",status:\"Active\",update}}}];\n"
+        }
+      },
+      {
+        "id": "build-read",
+        "name": "Build Read",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3936,
+          528
+        ],
+        "parameters": {
+          "jsCode": "\nconst p=$('Assemble Context').first().json.persona;\nconst action=$('Pick Action').first().json.action;\nlet update, summary;\nif(p.os==='linux'){   // no Outlook -> read via webmail in Firefox\n  update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",\n   timeLineHandlers:[{handlerType:\"BrowserFirefox\",initial:\"about:blank\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,\n    timeLineEvents:[{command:\"browse\",commandArgs:[\"http://mail.gaky.eu\"],delayAfter:25000,delayBefore:0}]}]};\n  summary=\"Read webmail inbox\";\n} else {\n  update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",\n   timeLineHandlers:[{handlerType:\"Outlook\",initial:\"\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,\n    timeLineEvents:[{command:\"read\",commandArgs:[],delayAfter:1500,delayBefore:0},\n                    {command:\"navigate\",commandArgs:[\"inbox|1\"],delayAfter:0,delayBefore:0}]}]};\n  summary=\"Read unread inbox emails\";\n}\nreturn [{json:{npcId:p.npcId,machineId:p.machineId,action:action,summary:\"[\"+action+\"] \"+summary,\n  requestBody:{machineId:p.machineId,type:\"TimelinePartial\",status:\"Active\",update}}}];\n"
+        }
+      },
+      {
+        "id": "llm-draft-email",
+        "name": "LLM Draft Email",
+        "type": "@n8n/n8n-nodes-langchain.chainLlm",
+        "typeVersion": 1.9,
+        "position": [
+          3584,
+          176
+        ],
+        "parameters": {
+          "promptType": "define",
+          "text": "Draft the email.",
+          "messages": {
+            "messageValues": [
+              {
+                "message": "=You are {{ $json.persona.first_name }} {{ $json.persona.last_name }}, {{ $json.persona.job_role }} in the {{ $json.persona.department }} department at GAKY, a Belgian office-furniture company (Italian branch \"Mobilia\", manufacturing plant in Tunisia). Your communication style: {{ $json.persona.work_habits }}.\nYour temperament: {{ $json.persona.personality_desc }} - let it colour the tone (greeting, warmth, bluntness, urgency).\nWrite a short, realistic work email to {{ $json.recipientExternal ? ('your external business contact ' + $json.recipient + ' at ' + $json.recipientCompany) : ('your colleague ' + $json.recipient) }}.\n{{ $json.professional ? 'Topic (a recent work item): ' + $json.topic : 'A brief friendly note about: ' + $json.topic }}\n{{ $json.projectDesc ? ('Project context: ' + $json.projectDesc) : '' }}\nReply in EXACTLY this format: the FIRST line must be 'Subject: <a concise, professional single-line subject line, plain text, under 70 characters, no line breaks, no markdown, no surrounding quotes>', then a blank line, then the email body of 3 to 6 sentences in plain text (no markdown, no 'Subject:' repeated, no signature beyond your first name)."
+              }
+            ]
+          },
+          "batching": {}
+        },
+        "onError": "continueRegularOutput",
+        "retryOnFail": false
+      },
+      {
+        "id": "model-email",
+        "name": "Model Email",
+        "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+        "typeVersion": 1.3,
+        "position": [
+          3664,
+          416
+        ],
+        "parameters": {
+          "model": {
+            "__rl": true,
+            "value": "gemma4:26b",
+            "mode": "list",
+            "cachedResultName": "gemma4:26b"
+          },
+          "responsesApiEnabled": false,
+          "options": {}
+        },
+        "credentials": {
+          "openAiApi": {
+            "id": "anRMY36kfjCiGwSJ",
+            "name": "OpenAI account"
+          }
+        }
+      },
+      {
+        "id": "get-inbox-email",
+        "name": "Get Inbox Email",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "alwaysOutputData": true,
+        "onError": "continueRegularOutput",
+        "position": [
+          3360,
+          -112
+        ],
+        "parameters": {
+          "url": "=http://10.12.20.11:8899/?user={{ $json.persona.email }}",
+          "options": {}
+        }
+      },
+      {
+        "id": "llm-draft-reply",
+        "name": "LLM Draft Reply",
+        "type": "@n8n/n8n-nodes-langchain.chainLlm",
+        "typeVersion": 1.9,
+        "position": [
+          3584,
+          -224
+        ],
+        "parameters": {
+          "promptType": "define",
+          "text": "Draft the reply.",
+          "messages": {
+            "messageValues": [
+              {
+                "message": "=You are {{ $('Prep Email').item.json.persona.first_name }} {{ $('Prep Email').item.json.persona.last_name }}, {{ $('Prep Email').item.json.persona.job_role }} in the {{ $('Prep Email').item.json.persona.department }} department at GAKY, a Belgian office-furniture company (Italian branch \"Mobilia\", manufacturing plant in Tunisia). Your communication style: {{ $('Prep Email').item.json.persona.work_habits }}.\nYour temperament: {{ $('Prep Email').item.json.persona.personality_desc }} - let it colour the tone.\nYou received this email and are writing a reply to it:\nFrom: {{ $json.from_name }}\nSubject: {{ $json.subject }}\n\n{{ $json.body }}\n\nWrite ONLY the body of a short, realistic reply (2 to 4 sentences, plain text, no markdown, no 'Subject:' line, do NOT quote the original) that responds SPECIFICALLY to what they wrote. Sign with your first name only."
+              }
+            ]
+          },
+          "batching": {}
+        },
+        "onError": "continueRegularOutput",
+        "retryOnFail": false
+      },
+      {
+        "id": "model-reply",
+        "name": "Model Reply",
+        "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+        "typeVersion": 1.3,
+        "position": [
+          3664,
+          16
+        ],
+        "parameters": {
+          "model": {
+            "__rl": true,
+            "value": "gemma4:26b",
+            "mode": "list",
+            "cachedResultName": "gemma4:26b"
+          },
+          "responsesApiEnabled": false,
+          "options": {}
+        },
+        "credentials": {
+          "openAiApi": {
+            "id": "anRMY36kfjCiGwSJ",
+            "name": "OpenAI account"
+          }
+        }
+      },
+      {
+        "id": "build-email",
+        "name": "Build Email",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3936,
+          288
+        ],
+        "parameters": {
+          "jsCode": "\nconst pe=$('Prep Email').item.json; const p=pe.persona;\nconst action=$('Pick Action').first().json.action;\nconst raw=($json.text||\"\").trim();\nlet subject=\"\", body=raw;                             // LLM returns a ready-to-use \"Subject: ..\\n\\n<body>\"\nconst mm=raw.match(/^\\s*subject\\s*:\\s*(.+)$/im);      // (.+) matches a single line -> subject is inherently one line\nif(mm){ subject=mm[1].trim(); body=raw.replace(/^\\s*subject\\s*:.*(?:\\r?\\n)+/im,'').trim(); }\nif(!subject) subject=pe.topic||\"Quick update\";        // fallback only if the model omitted the Subject line\nbody=body||\"Hi, following up. Thanks.\";\nconst rcpt=(pe.recipient&&pe.recipient!=='team')?pe.recipient:\"mwebb\";   // guard: never the non-existent team@ alias -> real mailbox\nconst recipient=(pe.recipientExternal===true)?rcpt:(rcpt+\"@gaky.eu\");   // PLAIN email - no \"Other:\" prefix (GHOSTS ParseEmail needs a valid address)\nlet update, summary;\nif(p.os==='linux'){\n  // Linux has no Outlook handler -> use Thunderbird compose via Bash (real mail-client activity, pre-filled draft)\n  const sb=Buffer.from(subject).toString('base64'); const bb=Buffer.from(body).toString('base64'); const cmd=\"python3 /opt/gaky/gaky-linux-sendmail.py '\"+recipient+\"' '\"+sb+\"' '\"+bb+\"'\";\n  update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",\n   timeLineHandlers:[{handlerType:\"Bash\",initial:\"\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,\n    timeLineEvents:[{command:cmd,commandArgs:[],delayAfter:0,delayBefore:0}]}]};\n  summary=\"Composed mail (Thunderbird) to \"+rcpt+\" about \"+(pe.topic||\"\");\n} else {\n  // v1 Outlook handler applies Subject via emailConfig.Subject.GetTextBetweenQuotes() -> subject MUST be wrapped in\n  // literal double-quotes or it lands EMPTY (arrives with no subject). Strip inner quotes so extraction is clean.\n  const subjQ='\"'+subject.replace(/\"/g,'').trim()+'\"';\n  update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",\n   timeLineHandlers:[{handlerType:\"Outlook\",initial:\"\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,\n    timeLineEvents:[{command:\"create\",commandArgs:[\"CurrentUser\",recipient,\"\",\"\",subjQ,body,\"PlainText\",\"\"],delayAfter:1500,delayBefore:0},\n                    {command:\"navigate\",commandArgs:[\"inbox|1\"],delayAfter:0,delayBefore:0}]}]};   // navigate -> CloseExplorers keeps Outlook to ~1 window\n  summary=\"Emailed \"+rcpt+\" about \"+(pe.topic||\"\");\n}\nreturn [{json:{npcId:p.npcId,machineId:p.machineId,action:action,summary:\"[\"+action+\"] \"+summary,\n  commTo:rcpt, commTopic:(subject||pe.topic||\"a work item\"), commFromNpcId:p.npcId,\n  requestBody:{machineId:p.machineId,type:\"TimelinePartial\",status:\"Active\",update}}}];\n"
+        }
+      },
+      {
+        "id": "get-docconfig",
+        "name": "Get DocConfig",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          3136,
+          784
+        ],
+        "parameters": {
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "value": "F8tM7qLgaSFuWpZV",
+            "mode": "id",
+            "cachedResultName": "doc_config"
+          },
+          "returnAll": true
+        }
+      },
+      {
+        "id": "pick-location",
+        "name": "Pick Location",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3360,
+          784
+        ],
+        "parameters": {
+          "jsCode": "const ctx=$('Assemble Context').first().json; const p=ctx.persona;\nconst rows=$input.all().map(i=>i.json).filter(r=>r&&r.value);\nconst dep=(p.department||'').toLowerCase(); const role=(p.job_role||'').toLowerCase();\nconst mob=(p.machine_name||'').indexOf('mob-')>-1;\nconst keys=['finance','hr','it','dev','soc','exec','mobilia'];\nlet key='default';\nfor(const k of keys){ if(dep.indexOf(k)>-1||role.indexOf(k)>-1){key=k;break;} }\nif(mob) key='mobilia';\nconst pick=(kind,fb)=>{\n  let pool=rows.filter(r=>r.kind===kind && r.department===key);\n  if(!pool.length) pool=rows.filter(r=>r.kind===kind && r.department==='default');\n  const vals=pool.map(r=>r.value); const src=vals.length?vals:fb;\n  return src[Math.floor(Math.random()*src.length)];\n};\nconst rnd=(a)=>a[Math.floor(Math.random()*a.length)];\nconst sub=pick('folder',['Reports','Notes']);\nconst docType=pick('doctype',['Word','Excel','PowerPoint']);\nconst project=$('Pick Project').first().json.project;\nconst projectDesc=$('Pick Project').first().json.projectDesc||'';\n\n// Document GENRE + ANGLE drive variety. Topic comes from the project (or a department-appropriate\n// business topic) -- NOT the persona's recent activity history (that produced nonsense doc names\n// like \"Browsed https...\" / \"Replied to glongo\").\nconst GENRES={\n  Word:['a status memo','meeting minutes','a project update','a short policy note','a risk assessment','an onboarding guide','a customer proposal','an incident write-up','a procedure (how-to)','a weekly report'],\n  Excel:['a budget breakdown','a tracking sheet','a cost forecast','a headcount plan','an inventory list','a KPI summary sheet','an order/invoice log','a timesheet summary'],\n  PowerPoint:['a kickoff deck','a status review deck','a training outline','a proposal deck','a quarterly review deck']\n};\nconst ANGLES=['Focus on concrete figures and 2026 dates.','Write it mid-project, with open items.','Name owners and deadlines.','Call out risks and mitigations.','Summarize the decisions taken.','End with clear next steps and blockers.','Reference specific products, orders or customers.'];\nconst TOPICS={\n  finance:['the Q4 budget review','a supplier payment run','the 2026 cost forecast','an invoice reconciliation','month-end close'],\n  hr:['the 2026 hiring plan','an onboarding update','a leave-policy change','the annual review cycle','a headcount report'],\n  it:['the server patch cycle','a backup verification','an access-rights review','the VPN rollout','an asset inventory'],\n  dev:['the storefront release','an API refactor','a bugfix triage','the ERP connector','a sprint planning note'],\n  soc:['a weekly alert review','an incident summary','a detection-rule update','a phishing report','a vulnerability scan'],\n  exec:['the board update','a strategy note','a partnership proposal','the quarterly results','a reorg plan'],\n  mobilia:['the Mobilia showroom plan','an Italian-market report','a logistics update','a dealer agreement','a catalogue refresh'],\n  default:['a departmental update','a weekly status note','a process improvement','a planning note']\n};\nconst docGenre=rnd(GENRES[docType]||GENRES.Word);\nconst docAngle=rnd(ANGLES);\nconst docLen=(docType==='Excel')?(8+Math.floor(Math.random()*9)):(8+Math.floor(Math.random()*7));\nconst topicPool=TOPICS[key]||TOPICS.default;\nconst taskHint=project?(project+(projectDesc?(': '+projectDesc):'')):rnd(topicPool);\n\nconst DOCS='%USERPROFILE%\\\\Documents'; const DESK='%USERPROFILE%\\\\Desktop';\nconst base=(Math.random()<0.8)?DOCS:DESK;\nconst projFolder = project ? String(project).replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,40) : '';\nlet targetDir = base+'\\\\'+sub;\nif(projFolder && Math.random()<0.7){ targetDir = targetDir+'\\\\'+projFolder; }\nreturn [{json:{persona:p, history:ctx.history, targetDir, docType, folderLabel:sub, projFolder, taskHint, project, docGenre, docAngle, docLen}}];"
+        }
+      },
+      {
+        "id": "llm-draft-document",
+        "name": "LLM Draft Document",
+        "type": "@n8n/n8n-nodes-langchain.chainLlm",
+        "typeVersion": 1.9,
+        "position": [
+          3584,
+          672
+        ],
+        "parameters": {
+          "promptType": "define",
+          "text": "Draft the document.",
+          "messages": {
+            "messageValues": [
+              {
+                "message": "=You are {{ $json.persona.first_name }} {{ $json.persona.last_name }}, {{ $json.persona.job_role }} in {{ $json.persona.department }} at GAKY (Belgian office-furniture company; Italian branch Mobilia; Tunisian plant). Expertise: {{ $json.persona.areas_of_expertise.join(', ') }}.\nWrite the CONTENT of {{ $json.docGenre }} (a {{ $json.docType }} file) about: \"{{ $json.taskHint }}\" (filed under '{{ $json.folderLabel }}').\n{{ $json.docAngle }}\nMake it specific and realistic to THIS company and your role: invent plausible concrete details â real-sounding people, 2026 dates, figures in EUR, and product/order/project references. Do NOT be generic or repeat boilerplate.\nFormat rules by type:\n- Word: start with a one-line title, then {{ $json.docLen }} sentences of prose (short paragraphs).\n- Excel: output {{ $json.docLen }} rows, ONE per line, columns separated by ' | ' (e.g. 'Item | Owner | Due | Amount (EUR)'); first line is the header row.\n- PowerPoint: 4-6 slide titles, each followed by 2-4 lines starting with '- '.\nPlain text only. No markdown, no code fences, no commentary before or after."
+              }
+            ]
+          },
+          "batching": {}
+        },
+        "onError": "continueRegularOutput",
+        "retryOnFail": false
+      },
+      {
+        "id": "model-document",
+        "name": "Model Document",
+        "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+        "typeVersion": 1.3,
+        "position": [
+          3648,
+          848
+        ],
+        "parameters": {
+          "model": {
+            "__rl": true,
+            "value": "gemma4:26b",
+            "mode": "list",
+            "cachedResultName": "gemma4:26b"
+          },
+          "responsesApiEnabled": false,
+          "options": {
+            "temperature": 0.9
+          }
+        },
+        "credentials": {
+          "openAiApi": {
+            "id": "anRMY36kfjCiGwSJ",
+            "name": "OpenAI account"
+          }
+        }
+      },
+      {
+        "id": "build-document",
+        "name": "Build Document",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3936,
+          784
+        ],
+        "parameters": {
+          "jsCode": "function b64(str){const b=unescape(encodeURIComponent(str));const c=\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/\";let o=\"\",i=0;while(i<b.length){const a1=b.charCodeAt(i++),a2=b.charCodeAt(i++),a3=b.charCodeAt(i++);o+=c[a1>>2];o+=c[((a1&3)<<4)|(a2>>4)];o+=isNaN(a2)?\"=\":c[((a2&15)<<2)|(a3>>6)];o+=isNaN(a3)?\"=\":c[a3&63];}return o;}\nconst p=$('Assemble Context').item.json.persona;\nconst j=$('Pick Location').item.json;\nconst action=$('Pick Action').first().json.action;\nconst content=($json.text||'').trim();\nlet update, summary;\nif(p.os==='linux'){\n  const ts=Math.floor(Math.random()*1e6);\n  const folder=(j.folderLabel||'Notes'); const pf=(j.projFolder||'').replace(/[^A-Za-z0-9 _-]/g,'').trim().replace(/ /g,'_');\n  const rel = pf ? (folder+\"/\"+pf) : folder;\n  const name=folder.toLowerCase().replace(/[^a-z0-9]/g,'_')+'_'+ts+'.txt';\n  const enc=b64(content||'(empty)');\n  const cmd=\"bash -c \\\"mkdir -p ~/Documents/\"+rel+\" && echo \"+enc+\" | base64 -d > ~/Documents/\"+rel+\"/\"+name+\"\\\"\";\n  update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",\n   timeLineHandlers:[{handlerType:\"Bash\",initial:\"\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,\n    timeLineEvents:[{command:cmd,commandArgs:[],delayAfter:0,delayBefore:0}]}]};\n  summary=\"Wrote a document in \"+rel+\" (\"+name+\")\";\n} else {\n  // ---- Windows: write the MODEL TEXT into a real Office file via gaky-docgen.ps1 (OpenXML, no COM),\n  // open it through explorer (explorer -> WINWORD/EXCEL/POWERPNT lineage), then CLOSE it after a\n  // human-like dwell so windows never pile up. (Previously this copied a static template and threw\n  // the model text away, so every document read identically.)\n  const TPL='C:\\\\ProgramData\\\\GAKY\\\\doctemplates';\n  const DOCGEN='C:\\\\ProgramData\\\\GAKY\\\\gaky-docgen.ps1';\n  const JANITOR='C:\\\\ProgramData\\\\GAKY\\\\gaky-window-janitor.ps1';\n  const dtype=String(j.docType||'Word');\n  let kind, ext, tpls;\n  if(/excel|sheet|xls|csv/i.test(dtype)){ kind='Excel'; ext='xlsx'; tpls=['excel1.xlsx','excel2.xlsx','excel3.xlsx']; }\n  else if(/point|slide|ppt|deck/i.test(dtype)){ kind='PowerPoint'; ext='pptx'; tpls=['ppt1.pptx','ppt2.pptx']; }\n  else { kind='Word'; ext='docx'; tpls=['word1.docx','word2.docx','word3.docx']; }\n  const tpl=tpls[Math.floor(Math.random()*tpls.length)];\n  const raw=(j.project||j.taskHint||j.folderLabel||'Document');\n  let nm=String(raw).replace(/[^A-Za-z0-9 _-]/g,'').trim().replace(/\\s+/g,'_').slice(0,48); if(!nm) nm='Document';\n  const dt=new Date(); const ymd=''+dt.getFullYear()+String(dt.getMonth()+1).padStart(2,'0')+String(dt.getDate()).padStart(2,'0');\n  const rnd=Math.floor(Math.random()*900+100);\n  const fname=nm+'_'+ymd+'_'+rnd+'.'+ext;\n  const needle=fname.replace(/\\.[^.]+$/,'');\n  const dir=j.targetDir;\n  const full=dir+'\\\\'+fname;\n  const titleB64=b64(String(j.taskHint||j.project||j.folderLabel||'Document'));\n  const contentB64=b64(content||'(no content)');\n  const dwell=25000+Math.floor(Math.random()*95000);     // 25-120s read/edit before closing\n  const genCmd='powershell -NoProfile -ExecutionPolicy Bypass -File \"'+DOCGEN+'\" -Template \"'+TPL+'\\\\'+tpl+'\" -Out \"'+full+'\" -Kind '+kind+' -ContentB64 '+contentB64;\n  const closeCmd='powershell -NoProfile -ExecutionPolicy Bypass -File \"'+JANITOR+'\" -OnceTitle \"'+needle+'\"';\n  update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",\n   timeLineHandlers:[\n     {handlerType:\"Command\",initial:\"\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,\n      timeLineEvents:[\n        {command:\"cmd /c if not exist \\\"\"+dir+\"\\\" mkdir \\\"\"+dir+\"\\\"\",commandArgs:[],delayAfter:800,delayBefore:0},\n        {command:genCmd,commandArgs:[],delayAfter:1500,delayBefore:0},\n        {command:\"explorer.exe \\\"\"+full+\"\\\"\",commandArgs:[],delayAfter:0,delayBefore:1200},\n        {command:closeCmd,commandArgs:[],delayAfter:0,delayBefore:dwell}\n      ]}\n   ]};\n  summary=\"Created, opened & closed a \"+kind+\" (\"+fname+\") - \"+(content?content.slice(0,120):\"\");\n}\nreturn [{json:{npcId:p.npcId,machineId:p.machineId,action:action,summary:\"[\"+action+\"] \"+summary,\n  requestBody:{machineId:p.machineId,type:\"TimelinePartial\",status:\"Active\",update}}}];"
+        }
+      },
+      {
+        "id": "pick-code-target",
+        "name": "Pick Code Target",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3360,
+          1184
+        ],
+        "parameters": {
+          "jsCode": "const ctx=$('Assemble Context').first().json; const p=ctx.persona;\nconst role=(p.job_role||'').toLowerCase(); const dept=(p.department||'').toLowerCase();\nconst rnd=(a)=>a[Math.floor(Math.random()*a.length)];\nlet lang,ext,dir,paths,repoPurpose;\nif(/devops|infrastructure|sysadmin/.test(role)){\n  lang='a Bash automation script'; ext='sh'; dir='ops';\n  paths=['ops/deploy/rotate_logs.sh','ops/backup/snapshot.sh','ops/monitoring/healthcheck.sh','ops/scripts/sync_'+Math.floor(Math.random()*9e4+1e4)+'.sh'];\n  repoPurpose='internal ops/automation tooling';\n} else if(/frontend/.test(role)){\n  lang='a JavaScript/React component'; ext='jsx'; dir='web/src';\n  paths=['web/src/components/CartSummary.jsx','web/src/components/ProductCard.jsx','web/src/pages/Checkout.jsx','web/src/components/Widget_'+Math.floor(Math.random()*9e4+1e4)+'.jsx'];\n  repoPurpose='the GAKY storefront web frontend (React)';\n} else if(/backend|lead developer|developer/.test(role)||dept.indexOf('dev')>-1){\n  lang='a Python module'; ext='py'; dir='api';\n  paths=['api/orders/service.py','api/orders/validators.py','api/catalog/repository.py','api/auth/tokens.py','api/modules/mod_'+Math.floor(Math.random()*9e4+1e4)+'.py'];\n  repoPurpose='the GAKY storefront/ERP backend (Python/Flask)';\n} else if(/soc|security|analyst/.test(role)){\n  lang='a PowerShell incident-response script'; ext='ps1'; dir='ir';\n  paths=['ir/triage/collect_artifacts.ps1','ir/hunt/find_persistence.ps1','ir/scripts/ioc_'+Math.floor(Math.random()*9e4+1e4)+'.ps1'];\n  repoPurpose='SOC incident-response tooling';\n} else {\n  lang='a PowerShell admin script'; ext='ps1'; dir='scripts';\n  paths=['scripts/maintenance/cleanup.ps1','scripts/reports/export.ps1','scripts/util_'+Math.floor(Math.random()*9e4+1e4)+'.ps1'];\n  repoPurpose='internal admin scripts';\n}\n// ~60% edit an EXISTING well-known file (real evolving diffs), ~40% a fresh module\nconst stable=paths.slice(0,Math.max(1,paths.length-1));\nconst fresh=paths[paths.length-1];\nconst pathRel=(Math.random()<0.6)?rnd(stable):fresh;\nconst changeType=rnd(['feat','fix','refactor','test','chore','perf']);\nconst project=$('Pick Project').first().json.project;\nconst projectDesc=$('Pick Project').first().json.projectDesc||'';\nconst taskHint=project?(project+(projectDesc?(': '+projectDesc):'')):rnd(['a bug in the order flow','input validation','a small refactor','error handling','a new helper','logging','a unit test']);\nreturn [{json:{persona:p, history:ctx.history, codeLang:lang, codeExt:ext, codeDir:dir, taskHint:taskHint, project:project, pathRel:pathRel, changeType:changeType, repoPurpose:repoPurpose}}];"
+        }
+      },
+      {
+        "id": "llm-draft-code",
+        "name": "LLM Draft Code",
+        "type": "@n8n/n8n-nodes-langchain.chainLlm",
+        "typeVersion": 1.9,
+        "position": [
+          3584,
+          1072
+        ],
+        "parameters": {
+          "promptType": "define",
+          "text": "Draft the code.",
+          "messages": {
+            "messageValues": [
+              {
+                "message": "=You are {{ $json.persona.first_name }} {{ $json.persona.last_name }}, {{ $json.persona.job_role }} at GAKY. Expertise: {{ $json.persona.areas_of_expertise.join(', ') }}.\nYou are committing to {{ $json.repoPurpose }}, editing the file '{{ $json.pathRel }}'. This is a '{{ $json.changeType }}' change for: \"{{ $json.taskHint }}\".\nWrite {{ $json.codeLang }} that is REALISTIC and NON-TRIVIAL: include imports, 2-4 functions or a class with methods, docstrings/comments, input validation and error handling, and a small amount of logging where it fits. 40 to 110 lines. Make it coherent with the file path and purpose (not a toy 'return True').\nOutput ONLY the raw code for that one file. No markdown, no code fences, no prose, no explanation."
+              }
+            ]
+          },
+          "batching": {}
+        },
+        "onError": "continueRegularOutput",
+        "retryOnFail": false
+      },
+      {
+        "id": "model-code",
+        "name": "Model Code",
+        "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+        "typeVersion": 1.3,
+        "position": [
+          3664,
+          1312
+        ],
+        "parameters": {
+          "model": {
+            "__rl": true,
+            "value": "gemma4:26b",
+            "mode": "list",
+            "cachedResultName": "gemma4:26b"
+          },
+          "responsesApiEnabled": false,
+          "options": {
+            "temperature": 0.7
+          }
+        },
+        "credentials": {
+          "openAiApi": {
+            "id": "anRMY36kfjCiGwSJ",
+            "name": "OpenAI account"
+          }
+        }
+      },
+      {
+        "id": "build-code",
+        "name": "Build Code",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3936,
+          1184
+        ],
+        "parameters": {
+          "jsCode": "function b64(str){const b=unescape(encodeURIComponent(str));const c=\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/\";let o=\"\",i=0;while(i<b.length){const a1=b.charCodeAt(i++),a2=b.charCodeAt(i++),a3=b.charCodeAt(i++);o+=c[a1>>2];o+=c[((a1&3)<<4)|(a2>>4)];o+=isNaN(a2)?\"=\":c[((a2&15)<<2)|(a3>>6)];o+=isNaN(a3)?\"=\":c[a3&63];}return o;}\nconst p=$('Assemble Context').item.json.persona;\nconst j=$('Pick Code Target').item.json;\nconst action=$('Pick Action').first().json.action;\nlet content=($json.text||'').toString();\ncontent=content.replace(/^```[a-zA-Z0-9]*\\s*/m,'').replace(/```\\s*$/m,'').trim();   // strip stray fences\nif(!content) content='# work in progress\\n';\nconst enc=b64(content);\nconst DEVS={\n  'apetrov':{repo:'gaky-storefront',    owner:'apetrov'},\n  'ikacem' :{repo:'mes-dashboards',     owner:'ikacem'},\n  'psharma':{repo:'gaky-erp-connector', owner:'psharma'}\n};\nconst dev=DEVS[(p.username||'').toLowerCase()];\nlet update, summary, ht;\n// conventional-commit style message from the change type + task\nconst ctype=(j.changeType||'chore');\nlet msg=ctype+': '+String(j.taskHint||'dev work').replace(/[^A-Za-z0-9 _.:/-]/g,'').slice(0,60);\nconst pathRel=(j.pathRel||('modules/mod_'+Date.now()+'.'+(j.codeExt||'py')));\nif(dev){\n  const shared={owner:'apetrov', repo:'gaky-storefront'};\n  const tgt=(Math.random()<0.4)?shared:{owner:dev.owner,repo:dev.repo};\n  if(p.os==='linux'){\n    ht=\"Bash\";\n    const cmd=\"bash /opt/gaky/devsync.sh '\"+tgt.owner+\"' '\"+tgt.repo+\"' '\"+pathRel+\"' '\"+msg.replace(/'/g,'')+\"' '\"+enc+\"'\";\n    update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",timeLineHandlers:[{handlerType:ht,initial:\"\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,timeLineEvents:[{command:cmd,commandArgs:[],delayAfter:0,delayBefore:0}]}]};\n  } else {\n    ht=\"Command\";\n    const cmd=\"powershell -NoProfile -ExecutionPolicy Bypass -File \\\"C:\\\\ProgramData\\\\GAKY\\\\devsync.ps1\\\" -Owner \"+tgt.owner+\" -Repo \"+tgt.repo+\" -PathRel \\\"\"+pathRel+\"\\\" -Msg \\\"\"+msg.replace(/\"/g,'')+\"\\\" -ContentB64 \"+enc;\n    update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",timeLineHandlers:[{handlerType:ht,initial:\"\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,timeLineEvents:[{command:cmd,commandArgs:[],delayAfter:0,delayBefore:0}]}]};\n  }\n  summary=\"Pushed code to \"+tgt.owner+\"/\"+tgt.repo+\" (\"+pathRel+\") - \"+msg;\n} else {\n  const ts=Math.floor(Math.random()*1e6); const name=\"mod_\"+ts+\".\"+(j.codeExt||'ps1');\n  if(p.os==='linux'){ ht=\"Bash\"; const dir=(j.codeDir||'src');\n    update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",timeLineHandlers:[{handlerType:ht,initial:\"\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,timeLineEvents:[{command:\"bash -c \\\"mkdir -p ~/dev/\"+dir+\" && echo \"+enc+\" | base64 -d > ~/dev/\"+dir+\"/\"+name+\"\\\"\",commandArgs:[],delayAfter:0,delayBefore:0}]}]};\n  } else { ht=\"Command\";\n    update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",timeLineHandlers:[{handlerType:ht,initial:\"\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,timeLineEvents:[{command:\"powershell -NoProfile -Command \\\"$d=[IO.Path]::Combine($env:USERPROFILE,'source'); [void][IO.Directory]::CreateDirectory($d); [IO.File]::WriteAllText([IO.Path]::Combine($d,'\"+name+\"'),[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('\"+enc+\"')))\\\"\",commandArgs:[],delayAfter:0,delayBefore:0}]}]};\n  }\n  summary=\"Wrote \"+(j.codeLang||'code')+\" locally (\"+name+\")\";\n}\nreturn [{json:{npcId:p.npcId,machineId:p.machineId,action:action,handler:ht,summary:\"[\"+action+\"] \"+summary,\n  requestBody:{machineId:p.machineId,type:\"TimelinePartial\",status:\"Active\",update}}}];"
+        }
+      },
+      {
+        "id": "get-commands",
+        "name": "Get Commands",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          3360,
+          1472
+        ],
+        "parameters": {
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "value": "yDuyB7yHkgTmWU9b",
+            "mode": "id",
+            "cachedResultName": "commands"
+          },
+          "returnAll": true
+        }
+      },
+      {
+        "id": "pick-command",
+        "name": "Pick Command",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3648,
+          1472
+        ],
+        "parameters": {
+          "jsCode": "\nconst p=$('Assemble Context').first().json.persona;\nconst os=(p.os==='linux')?'linux':'windows';\nconst rows=$input.all().map(i=>i.json).filter(r=>r&&r.command&&r.os===os);\nconst dep=(p.department||'').toLowerCase(); const role=(p.job_role||'').toLowerCase();\nconst keys=['it','soc','dev'];\nlet key='default';\nfor(const k of keys){ if(dep.indexOf(k)>-1||role.indexOf(k)>-1){key=k;break;} }\nlet pool=rows.filter(r=>r.department===key);\nif(!pool.length) pool=rows.filter(r=>r.department==='default');\nif(!pool.length) pool=rows;\nconst command=pool.length?pool[Math.floor(Math.random()*pool.length)].command:'cmd /c \"whoami\"';\nreturn [{json:{persona:p, command}}];\n"
+        }
+      },
+      {
+        "id": "build-command",
+        "name": "Build Command",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3936,
+          1472
+        ],
+        "parameters": {
+          "jsCode": "\nconst p=$json.persona; const command=$json.command;\nconst action=$('Pick Action').first().json.action;\nconst ht=(p.os==='linux')?\"Bash\":\"Command\";          // Linux Universal client has NO Command handler -> Bash\nconst update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",\n timeLineHandlers:[{handlerType:ht,initial:\"\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,\n  timeLineEvents:[{command:command,commandArgs:[],delayAfter:0,delayBefore:0}]}]};\nreturn [{json:{npcId:p.npcId,machineId:p.machineId,action:action,handler:ht,\n  summary:\"[\"+action+\"] Ran command: \"+command.slice(0,60),\n  requestBody:{machineId:p.machineId,type:\"TimelinePartial\",status:\"Active\",update}}}];\n"
+        }
+      },
+      {
+        "id": "get-ssh-targets",
+        "name": "Get SSH Targets",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          3648,
+          1664
+        ],
+        "parameters": {
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "value": "4BzTWNLGLs3kd8o1",
+            "mode": "id",
+            "cachedResultName": "ssh_targets"
+          },
+          "returnAll": true
+        }
+      },
+      {
+        "id": "build-ssh",
+        "name": "Build SSH",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3936,
+          1664
+        ],
+        "parameters": {
+          "jsCode": "const p=$('Assemble Context').item.json.persona;\nconst action=$('Pick Action').first().json.action;\nconst rows=$input.all().map(i=>i.json).filter(r=>r&&r.username===p.username);\nlet update, summary;\nif(rows.length){\n  const t=rows[Math.floor(Math.random()*rows.length)];\n  const ck=t.credkey;\n  const mk=(pw)=>{ const data={}; data[ck]={username:p.username,password:pw};\n    return {handlerType:\"Ssh\",initial:\"\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",\n      handlerArgs:{CommandTimeout:15000,TimeBetweenCommandsMax:4000,TimeBetweenCommandsMin:1000,Credentials:{Version:\"1.0\",Data:data}},\n      loop:false,\n      timeLineEvents:[{command:\"random\",commandArgs:[t.host+\"|\"+ck+\"|\"+t.commands],delayAfter:0,delayBefore:0}]}; };\n  const handlers=[];\n  let fumble=false;\n  try{ const sd=$getWorkflowStaticData('global'); sd.failauth=sd.failauth||{}; const now=Date.now();\n    if((!sd.failauth[p.npcId]||now-sd.failauth[p.npcId]>1200000) && Math.random()<0.2){ fumble=true; sd.failauth[p.npcId]=now; } }catch(e){}            // ~20%: mistyped password first, then correct it\n  if(fumble){ const b=String(t.pass_b64||'x'); const bad=b.slice(0,-1)+(b.slice(-1)==='A'?'B':'A'); handlers.push(mk(bad)); }\n  handlers.push(mk(t.pass_b64));\n  update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",timeLineHandlers:handlers};\n  summary=(fumble?\"(mistyped password, retried) \":\"\")+\"SSH session on \"+t.host+\" (\"+ck+\"): \"+String(t.commands).slice(0,45);\n} else {\n  const cmd=(p.os==='linux')?\"bash -c \\\"uptime; who; df -h\\\"\":\"cmd /c \\\"whoami /groups\\\"\";\n  const ht=(p.os==='linux')?\"Bash\":\"Command\";\n  update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",\n   timeLineHandlers:[{handlerType:ht,initial:\"\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,\n     timeLineEvents:[{command:cmd,commandArgs:[],delayAfter:0,delayBefore:0}]}]};\n  summary=\"Checked local system status\";\n}\nreturn [{json:{npcId:p.npcId,machineId:p.machineId,action:action,summary:\"[\"+action+\"] \"+summary,\n  requestBody:{machineId:p.machineId,type:\"TimelinePartial\",status:\"Active\",update}}}];"
+        }
+      },
+      {
+        "id": "build-smb",
+        "name": "Build SMB",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3936,
+          1856
+        ],
+        "parameters": {
+          "jsCode": "function b64(str){const b=unescape(encodeURIComponent(str));const c=\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/\";let o=\"\",i=0;while(i<b.length){const a1=b.charCodeAt(i++),a2=b.charCodeAt(i++),a3=b.charCodeAt(i++);o+=c[a1>>2];o+=c[((a1&3)<<4)|(a2>>4)];o+=isNaN(a2)?\"=\":c[((a2&15)<<2)|(a3>>6)];o+=isNaN(a3)?\"=\":c[a3&63];}return o;}\nconst p=$('Assemble Context').item.json.persona;\nconst action=$('Pick Action').first().json.action;\nconst proj=$('Pick Project').first().json.project;\nconst mname=(p.machine_name||'').toLowerCase();\nconst dept=(p.department||'').toLowerCase();\nconst role=(p.job_role||'').toLowerCase();\nlet server, share;\nif(mname.indexOf('mfg-')>-1){ server='MFG-DC01'; share='PlantOps'; }\nelse if(mname.indexOf('mob-ws-ops')>-1){ server='MOB-DC01'; share='Ops'; }\nelse if(mname.indexOf('mob-ws-legacy')>-1){ server='MOB-DC01'; share='Legacy'; }\nelse if(mname.indexOf('mob-ws-erp')>-1){ server='MOB-DC01'; share='ERP'; } else if(mname.indexOf('mob-')>-1){ server='MOB-DC01'; share='Board'; }\nelse { server='DC01'; share='Dev';\n  const m=[['finance','Finance'],['hr','HR'],['helpdesk','Helpdesk'],['soc','SOC'],['dev','Dev'],['exec','Management'],['ceo','Management'],['management','Management'],['mgmt','Management'],['it','IT']];\n  for(const kv of m){ if(dept.indexOf(kv[0])>-1||role.indexOf(kv[0])>-1){share=kv[1];break;} }\n}\nconst uncDisp=\"\\\\\\\\\"+server+\"\\\\\"+share;\nconst ts=Math.floor(Math.random()*1e9);\nconst topic=proj?String(proj):'departmental notes';\nconst pf=(proj?String(proj).replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,40):'');\nconst doPut=Math.random()<0.5;\nlet update, summary, ht;\nif(p.os==='linux'){\n  ht=\"Bash\"; const dir=\"/mnt/deptshare\";\n  const rel = pf ? (dir+\"/\"+pf.replace(/ /g,'_')) : dir;\n  let cmd;\n  if(doPut){ const name=\"note_\"+ts+\".txt\"; const enc=b64(\"[\"+p.first_name+\" \"+p.last_name+\"] \"+topic+\" (\"+ts+\")\\n\");\n    cmd=\"mkdir -p \"+rel+\" 2>/dev/null; echo \"+enc+\" | base64 -d > \"+rel+\"/\"+name; summary=\"Saved a file to \"+uncDisp+(pf?(\"/\"+pf):\"\")+\" (\"+name+\")\";\n  } else { cmd=\"f=$(ls \"+dir+\"/*.txt \"+dir+\"/*/*.txt 2>/dev/null | head -1); [ -n \\\"$f\\\" ] && echo reviewed\"+ts+\" >> \\\"$f\\\" || echo nofiles\"; summary=\"Opened & modified a file on \"+uncDisp; }\n  update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",\n   timeLineHandlers:[{handlerType:ht,initial:\"\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,\n    timeLineEvents:[{command:cmd,commandArgs:[],delayAfter:0,delayBefore:0}]}]};\n} else {\n  ht=\"Command\"; const unc=\"\\\\\\\\\"+server+\"\\\\\"+share;\n  let ps;\n  if(doPut){ const name=\"Report_\"+ts+\".txt\"; const dir = pf ? (unc+\"\\\\\"+pf) : unc;\n    ps=\"$d='\"+dir+\"'; if(!(Test-Path $d)){New-Item -ItemType Directory -Force -Path $d | Out-Null}; Set-Content -LiteralPath (Join-Path $d '\"+name+\"') -Value ('\"+topic+\" - notes \"+ts+\"') -EA Stop; 'saved'\";\n    summary=\"Saved a report to \"+uncDisp+(pf?(\"\\\\\"+pf):\"\")+\" (\"+name+\")\"; }\n  else { ps=\"$f=Get-ChildItem -LiteralPath '\"+unc+\"' -File -Filter *.txt -Recurse -EA SilentlyContinue | Get-Random; if($f){Add-Content -LiteralPath $f.FullName -Value ('Reviewed \"+ts+\"'); 'modified '+$f.Name}else{'nofiles'}\"; summary=\"Opened & modified a file on \"+uncDisp; }\n  const cmd=\"powershell -NoProfile -ExecutionPolicy Bypass -Command \\\"\"+ps+\"\\\"\";\n  const events=[];\n  // one realistic failed network logon (EID 4625) as a \"mistyped password\", rate-limited per\n  // persona via shared static data so it can never reach the lockout threshold (5/5min); emitted\n  // by a helper so NO credential lands on the command line (replaces the old net-use cleartext).\n  let fumble=false;\n  try{ const sd=$getWorkflowStaticData('global'); sd.failauth=sd.failauth||{}; const now=Date.now();\n    if((!sd.failauth[p.npcId]||now-sd.failauth[p.npcId]>1200000) && Math.random()<0.2){ fumble=true; sd.failauth[p.npcId]=now; } }catch(e){}\n  if(fumble){ events.push({command:\"powershell -NoProfile -ExecutionPolicy Bypass -File \\\"C:\\\\ProgramData\\\\GAKY\\\\gaky-failauth.ps1\\\"\",commandArgs:[],delayAfter:1200,delayBefore:0}); }\n  events.push({command:cmd,commandArgs:[],delayAfter:0,delayBefore:0});\n  if(fumble) summary=\"(mistyped password, retried) \"+summary;\n  update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",\n   timeLineHandlers:[{handlerType:ht,initial:\"\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,timeLineEvents:events}]};\n}\nreturn [{json:{npcId:p.npcId,machineId:p.machineId,action:action,handler:ht,summary:\"[\"+action+\"] \"+summary,\n  requestBody:{machineId:p.machineId,type:\"TimelinePartial\",status:\"Active\",update}}}];"
+        }
+      },
+      {
+        "id": "prepare-delivery",
+        "name": "Prepare Delivery",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          4160,
+          624
+        ],
+        "parameters": {
+          "jsCode": "return $input.all();"
+        }
+      },
+      {
+        "id": "post-timeline",
+        "name": "POST Timeline",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          4384,
+          624
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "http://ghosts-api:5000/api/timelines",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify($json.requestBody) }}",
+          "options": {}
+        }
+      },
+      {
+        "id": "append-knowledge",
+        "name": "Append Knowledge",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          4608,
+          624
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "=http://ghosts-api:5000/api/npcs/{{ $('Prepare Delivery').item.json.npcId }}/knowledge",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({toNpcId:$('Prepare Delivery').item.json.npcId, fromNpcId:$('Prepare Delivery').item.json.npcId, topic:($('Prepare Delivery').item.json.summary||'').slice(0,200), step:$now.toUnixInteger(), value:1}) }}",
+          "options": {}
+        }
+      },
+      {
+        "id": "trim-knowledge",
+        "name": "Trim Knowledge",
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.6,
+        "position": [
+          4832,
+          624
+        ],
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "DELETE FROM npc_learning WHERE npcid = '{{ $('Prepare Delivery').item.json.npcId }}' AND id NOT IN (SELECT id FROM npc_learning WHERE npcid = '{{ $('Prepare Delivery').item.json.npcId }}' ORDER BY id DESC LIMIT 5);",
+          "options": {}
+        },
+        "credentials": {
+          "postgres": {
+            "id": "gakyPgGhosts01",
+            "name": "GHOSTS Postgres"
+          }
+        }
+      },
+      {
+        "id": "comm-prep",
+        "name": "Comm Prep",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          4160,
+          864
+        ],
+        "parameters": {
+          "jsCode": "// Resolve the recipient's CURRENT npcId from the live roster (ids change on re-seed -> never hardcode).\nlet roster=[];\ntry{ let raw=$('Get NPC List').all(); roster=(raw.length===1 && Array.isArray(raw[0].json))?raw[0].json:raw.map(i=>i.json); }catch(e){ roster=[]; }\nconst SAM2ID={};\nfor(const n of roster){\n  if(!n||!n.id||!n.machineId) continue;\n  const a=((n.npcProfile&&n.npcProfile.attributes)||{});\n  const mname=String(((n.npcProfile&&n.npcProfile.workstation)||{}).name||'').toLowerCase();\n  const sam=String(a.gaky_username||'').toLowerCase();\n  if(sam && mname!=='gaky-extworld') SAM2ID[sam]=n.id;   // internal employees only = the causal set\n}\nconst j=$json;\nconst to=String(j.commTo||'').toLowerCase();\nconst toNpcId=SAM2ID[to];\nconst fromNpcId=j.commFromNpcId;\nif(!toNpcId||!fromNpcId||toNpcId===fromNpcId){ return []; }   // skip non-employee / self / unknown\nconst ID2SAM=Object.fromEntries(Object.entries(SAM2ID).map(e=>[e[1],e[0]]));\nconst fromSam=ID2SAM[fromNpcId]||'a colleague';\nconst subj=String(j.commTopic||'a message').trim();\nconst topic=('[Received] from '+fromSam+': '+subj).slice(0,180);\nconst step=Math.floor(Date.now()/1000);\nreturn [{json:{toNpcId, body:{toNpcId, fromNpcId, topic, step, value:5}}}];"
+        }
+      },
+      {
+        "id": "comm-record",
+        "name": "Comm Record",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "onError": "continueRegularOutput",
+        "position": [
+          4384,
+          864
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "=http://ghosts-api:5000/api/npcs/{{ $json.toNpcId }}/knowledge",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json.body }}",
+          "options": {}
+        }
+      },
+      {
+        "id": "trim-comm-knowledge",
+        "name": "Trim Comm Knowledge",
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.6,
+        "position": [
+          4608,
+          864
+        ],
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "DELETE FROM npc_learning WHERE npcid = '{{ $('Comm Prep').item.json.toNpcId }}' AND id NOT IN (SELECT id FROM npc_learning WHERE npcid = '{{ $('Comm Prep').item.json.toNpcId }}' ORDER BY id DESC LIMIT 5);",
+          "options": {}
+        },
+        "credentials": {
+          "postgres": {
+            "id": "gakyPgGhosts01",
+            "name": "GHOSTS Postgres"
+          }
+        }
+      },
+      {
+        "id": "get-edges",
+        "name": "Get Edges",
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          1120,
+          384
+        ],
+        "parameters": {
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "value": "wBHmUA5AHoimu4t2",
+            "mode": "id",
+            "cachedResultName": "social_edges"
+          },
+          "returnAll": true
+        }
+      },
+      {
+        "id": "arrival-gate",
+        "name": "Arrival Gate",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          224,
+          192
+        ],
+        "parameters": {
+          "jsCode": "// --- Arrival gate -------------------------------------------------------------------\n// Turns a fixed cron into a MEMORYLESS arrival process with business-hours shaping.\n// Returning [] ends the run cheaply (this node sits before any HTTP call), so a\n// skipped tick costs nothing. Clock is read explicitly in Europe/Brussels because a\n// Code node's Date is the CONTAINER clock (UTC); settings.timezone only affects the trigger.\nconst sd = $getWorkflowStaticData('global');\nconst parts = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Brussels', weekday:'short',\n              hour:'2-digit', minute:'2-digit', hour12:false}).formatToParts(new Date());\nconst wd  = parts.find(x => x.type === 'weekday').value;          // Mon..Sun\nconst h   = Number(parts.find(x => x.type === 'hour').value);\nconst mins = h * 60 + Number(parts.find(x => x.type === 'minute').value);\nconst weekend = (wd === 'Sat' || wd === 'Sun');\n\n// still inside a long human idle (meeting / focused work)?\nif (sd.quietUntil && Date.now() < sd.quietUntil) return [];\n\n// base per-tick probability by local time-of-day; weekends are much quieter\nlet p;\nif (weekend)                                  p = 0.10;   // skeleton weekend activity\nelse if (h >= 9  && h <= 11)                  p = 0.95;   // morning peak\nelse if (h >= 14 && h <= 16)                  p = 0.90;   // afternoon peak\nelse if (h >= 8  && h < 18)                   p = 0.70;   // normal working hours\nelse if ((h >= 6 && h < 8) || (h >= 18 && h < 21)) p = 0.30; // shoulders of the day\nelse                                          p = 0.07;   // nights\n\n// lunch dip 12:30-13:30\nif (mins >= 750 && mins < 810) p *= 0.35;\n\nif (Math.random() > p) return [];\n\n// fat tail: occasionally go quiet for 5-20 min so gaps are not bounded by the tick rate\nif (Math.random() < 0.10) {\n  sd.quietUntil = Date.now() + (5 + Math.random() * 15) * 60000;\n}\nreturn $input.all();\n"
+        }
+      },
+      {
+        "id": "jitter-wait",
+        "name": "Jitter Wait",
+        "webhookId": "061c25e3-bab7-4cb6-b2ed-389206b35468",
+        "type": "n8n-nodes-base.wait",
+        "typeVersion": 1.1,
+        "position": [
+          448,
+          192
+        ],
+        "parameters": {
+          "amount": "={{ Math.floor(Math.random()*20) }}"
+        }
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "INSERT INTO gaky_decisions (workflow,npcid,machine_id,npc_email,mode,action,last_action,epsilon,purpose,req_from) VALUES ('D','{{ $json.persona.npcId }}','{{ $json.persona.machineId }}','{{ String($json.persona.email||'').replace(/'/g,\"''\") }}','{{ $json.mode }}','{{ String($json.action||'').replace(/'/g,\"''\") }}','{{ String($json.lastAction||'').replace(/'/g,\"''\") }}',{{ Number($json.epsilon)||0.35 }},'{{ String($json.purpose||'').replace(/'/g,\"''\") }}','{{ String($json.reqFrom||'').replace(/'/g,\"''\") }}');",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 2.6,
+        "position": [
+          1792,
+          1420
+        ],
+        "id": "log-decision-d",
+        "name": "Log Decision",
+        "credentials": {
+          "postgres": {
+            "id": "gakyPgGhosts01",
+            "name": "GHOSTS Postgres"
+          }
+        },
+        "alwaysOutputData": true,
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "jsCode": "const p=$('Assemble Context').item.json.persona;\nconst action=$('Pick Action').first().json.action;\nconst cmd='shutdown /r /t 20 /c \"Scheduled maintenance restart\"';\nconst update={id:\"00000000-0000-0000-0000-000000000000\",status:\"Run\",\n timeLineHandlers:[{handlerType:\"Command\",initial:\"\",utcTimeOn:\"00:00:00\",utcTimeOff:\"24:00:00\",handlerArgs:{},loop:false,\n  timeLineEvents:[{command:cmd,commandArgs:[],delayAfter:0,delayBefore:0}]}]};\nreturn [{json:{npcId:p.npcId,machineId:p.machineId,action:action,handler:\"Command\",summary:\"[\"+action+\"] Scheduled a workstation restart\",\n  requestBody:{machineId:p.machineId,type:\"TimelinePartial\",status:\"Active\",update}}}];"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3936,
+          2040
+        ],
+        "id": "build-reboot",
+        "name": "Build Reboot"
+      }
+    ],
+    "connections": {
+      "Manual Trigger": {
+        "main": [
+          [
+            {
+              "node": "Get NPC List",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Schedule Trigger": {
+        "main": [
+          [
+            {
+              "node": "Arrival Gate",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Run Webhook": {
+        "main": [
+          [
+            {
+              "node": "Get NPC List",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get NPC List": {
+        "main": [
+          [
+            {
+              "node": "Get Machines",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Select Random NPC",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Select Random NPC": {
+        "main": [
+          [
+            {
+              "node": "Get NPC Detail",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get NPC Detail": {
+        "main": [
+          [
+            {
+              "node": "Get NPC Knowledge",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get NPC Knowledge": {
+        "main": [
+          [
+            {
+              "node": "Assemble Context",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Assemble Context": {
+        "main": [
+          [
+            {
+              "node": "Get Actions",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get Actions": {
+        "main": [
+          [
+            {
+              "node": "Pick Action",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Pick Action": {
+        "main": [
+          [
+            {
+              "node": "Get Projects",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Log Decision",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get Projects": {
+        "main": [
+          [
+            {
+              "node": "Pick Project",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Pick Project": {
+        "main": [
+          [
+            {
+              "node": "Route Action",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Route Action": {
+        "main": [
+          [
+            {
+              "node": "Get Sites",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Prep Email",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Get DocConfig",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Pick Code Target",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Get Commands",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Get SSH Targets",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Build SMB",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Build Reboot",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get Sites": {
+        "main": [
+          [
+            {
+              "node": "Pick Site",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get DocConfig": {
+        "main": [
+          [
+            {
+              "node": "Pick Location",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Pick Location": {
+        "main": [
+          [
+            {
+              "node": "LLM Draft Document",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Pick Code Target": {
+        "main": [
+          [
+            {
+              "node": "LLM Draft Code",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get Commands": {
+        "main": [
+          [
+            {
+              "node": "Pick Command",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get SSH Targets": {
+        "main": [
+          [
+            {
+              "node": "Build SSH",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Pick Site": {
+        "main": [
+          [
+            {
+              "node": "Build Browse",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prep Email": {
+        "main": [
+          [
+            {
+              "node": "Email Switch",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Email Switch": {
+        "main": [
+          [
+            {
+              "node": "LLM Draft Email",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Get Inbox Email",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Build Read",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "LLM Draft Email": {
+        "main": [
+          [
+            {
+              "node": "Build Email",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get Inbox Email": {
+        "main": [
+          [
+            {
+              "node": "LLM Draft Reply",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "LLM Draft Reply": {
+        "main": [
+          [
+            {
+              "node": "Build Reply",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "LLM Draft Document": {
+        "main": [
+          [
+            {
+              "node": "Build Document",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "LLM Draft Code": {
+        "main": [
+          [
+            {
+              "node": "Build Code",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Pick Command": {
+        "main": [
+          [
+            {
+              "node": "Build Command",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Model Email": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "LLM Draft Email",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Model Reply": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "LLM Draft Reply",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Model Document": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "LLM Draft Document",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Model Code": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "LLM Draft Code",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Browse": {
+        "main": [
+          [
+            {
+              "node": "Prepare Delivery",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Email": {
+        "main": [
+          [
+            {
+              "node": "Prepare Delivery",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Comm Prep",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Reply": {
+        "main": [
+          [
+            {
+              "node": "Prepare Delivery",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Comm Prep",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Read": {
+        "main": [
+          [
+            {
+              "node": "Prepare Delivery",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Document": {
+        "main": [
+          [
+            {
+              "node": "Prepare Delivery",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Code": {
+        "main": [
+          [
+            {
+              "node": "Prepare Delivery",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Command": {
+        "main": [
+          [
+            {
+              "node": "Prepare Delivery",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build SSH": {
+        "main": [
+          [
+            {
+              "node": "Prepare Delivery",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build SMB": {
+        "main": [
+          [
+            {
+              "node": "Prepare Delivery",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare Delivery": {
+        "main": [
+          [
+            {
+              "node": "POST Timeline",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "POST Timeline": {
+        "main": [
+          [
+            {
+              "node": "Append Knowledge",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Append Knowledge": {
+        "main": [
+          [
+            {
+              "node": "Trim Knowledge",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Comm Prep": {
+        "main": [
+          [
+            {
+              "node": "Comm Record",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Comm Record": {
+        "main": [
+          [
+            {
+              "node": "Trim Comm Knowledge",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Get Machines": {
+        "main": [
+          [
+            {
+              "node": "Get Edges",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Arrival Gate": {
+        "main": [
+          [
+            {
+              "node": "Jitter Wait",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Jitter Wait": {
+        "main": [
+          [
+            {
+              "node": "Get NPC List",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Reboot": {
+        "main": [
+          [
+            {
+              "node": "Prepare Delivery",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "timezone": "Europe/Brussels",
+      "binaryMode": "separate"
+    },
+    "staticData": {
+      "node:Schedule Trigger": {
+        "recurrenceRules": [
+          null
+        ],
+        "recurrenceRuleSignatures": [
+          null
+        ]
+      },
+      "global": {
+        "quietUntil": 1795525900337.8994,
+        "reboots": {
+          "01a18be3-8875-739f-8ea2-cdaf8ae92682": 1793870513759,
+          "01a17e0f-daa1-7197-85bb-0f63598b47fe": 1793887349850,
+          "01a18be3-887b-7b64-a500-1d753e5941b9": 1793928682753,
+          "01a18be3-885e-7bf2-8dc9-a78a7d141946": 1793863305920,
+          "01a17e0f-da7a-7235-8490-75d155e9de26": 1793946471780,
+          "01a18be3-8868-7a35-a8d0-5c9bfe1ca378": 1793959139233,
+          "01a17e0f-da96-7800-853a-48ec509e9e0a": 1793887165581,
+          "01a17e0f-da55-7ffa-b6fb-77246e72a114": 1793889956866,
+          "01a18be3-886e-7714-bfb3-df82aae675b7": 1793896519504,
+          "01a18be3-8881-7563-9414-84b2793fe30b": 1793897609603,
+          "01a1b0db-eaf2-71b2-9315-c11d2ced57b1": 1795068207473,
+          "01a1b0db-eb31-7eb8-b858-38c8c8da3a4b": 1794460866882,
+          "01a1b0db-eb4b-75dc-bb3a-aca5afee1afe": 1794699724086,
+          "01a1b0db-ead8-7e99-b02f-413013ad3f64": 1794864217286,
+          "01a1b0db-eb36-7f83-a285-b2de5153bd08": 1795421307107,
+          "01a1b0db-eb45-7d1c-aeac-478352bef2fd": 1794869815387,
+          "01a1b0db-eb18-7f4e-9847-beaa083a8df6": 1794155452832,
+          "01a1b0db-eb3f-751f-b7d9-fb2decdea35d": 1794379780423,
+          "01a1b0db-eb3b-76fc-973a-e01471979f77": 1794575577307,
+          "01a1b0d8-db04-781e-9495-7c741791e9be": 1794576996248,
+          "01a1b0db-eafc-72a3-adb1-f2b7fff693d6": 1794577528250,
+          "01a1b0d8-dabb-716c-b890-24e26b086a8d": 1795030831662,
+          "01a1b0d8-dad4-789f-93fe-90b7ea54a2c8": 1794909893645,
+          "01a1b0d8-da76-72ca-baf9-f88e4e7ecd47": 1795016858384,
+          "01a1b0d8-da9e-7a49-93d0-b77eb96b1d31": 1794823012291,
+          "01a1b0db-eab9-766e-8ef8-5e0e4e22a8c2": 1794828983722,
+          "01a1b0d8-da83-7953-80d6-d17f763823fe": 1795429621344,
+          "01a1b0d8-dac5-7e94-9cb1-312f6b1d96f5": 1795059572860,
+          "01a1b0d8-dafe-70d4-a186-70e9a6f010b6": 1795185037215,
+          "01a1b0d8-dab2-765e-a808-00e4d6ada1ff": 1794878726687,
+          "01a1b0d8-dadd-7082-af29-d19149f01fef": 1795460961753,
+          "01a1b0d8-da90-7cd8-896d-a7a6b0f7ad11": 1795433244085,
+          "01a1b0d8-daca-77cb-a7a0-7ca5edeb9fd9": 1794987150968,
+          "01a1b0d8-daa3-7f08-9cd2-7c3ae3e8ead2": 1795189718211,
+          "01a1b0d8-daf0-762e-881b-a81933053f76": 1795066345910,
+          "01a1b0d8-dad9-769f-83a6-ddebdb824489": 1795098065318,
+          "01a1b0d8-da95-79c3-a627-ac177c611aec": 1795246765119,
+          "01a1b0d8-da7d-7d59-bbd2-2ce7bef0ff62": 1795442488267,
+          "01a1b0d8-daa9-746a-aab9-7f8b8f0c9a77": 1795444654162
+        },
+        "failauth": {
+          "01a18be3-886e-7714-bfb3-df82aae675b7": 1793962803469,
+          "01a17e0f-daa1-7197-85bb-0f63598b47fe": 1793954968110,
+          "01a18be3-8881-7563-9414-84b2793fe30b": 1793960539058,
+          "01a17e0f-dabe-7b7c-9922-3d1cf4ae6050": 1793957492431,
+          "01a17e0f-da55-7ffa-b6fb-77246e72a114": 1793949537207,
+          "01a18be3-8875-739f-8ea2-cdaf8ae92682": 1793964966537,
+          "01a18be3-887b-7b64-a500-1d753e5941b9": 1793946872070,
+          "01a17e0f-da7a-7235-8490-75d155e9de26": 1793958529344,
+          "01a17e0f-da96-7800-853a-48ec509e9e0a": 1793960336128,
+          "01a18be3-885e-7bf2-8dc9-a78a7d141946": 1793964212558,
+          "01a18be3-8868-7a35-a8d0-5c9bfe1ca378": 1793960514223,
+          "01a1b0db-eaf2-71b2-9315-c11d2ced57b1": 1795384203684,
+          "01a1b0db-eb18-7f4e-9847-beaa083a8df6": 1795422743132,
+          "01a1b0db-eafc-72a3-adb1-f2b7fff693d6": 1795430151041,
+          "01a1b0db-eb31-7eb8-b858-38c8c8da3a4b": 1795459553274,
+          "01a1b0db-ead8-7e99-b02f-413013ad3f64": 1795524325455,
+          "01a1b0db-eab9-766e-8ef8-5e0e4e22a8c2": 1795484880782,
+          "01a1b0db-eb3f-751f-b7d9-fb2decdea35d": 1795343764892,
+          "01a1b0db-eb45-7d1c-aeac-478352bef2fd": 1795414286167,
+          "01a1b0db-eb3b-76fc-973a-e01471979f77": 1795157077642,
+          "01a1b0db-eb4b-75dc-bb3a-aca5afee1afe": 1795258468434,
+          "01a1b0db-eb36-7f83-a285-b2de5153bd08": 1795504223095,
+          "01a1b0d8-daeb-7919-934b-f8abee28fe5a": 1795067672999,
+          "01a1b0d8-da7d-7d59-bbd2-2ce7bef0ff62": 1795518749755,
+          "01a1b0d8-dab2-765e-a808-00e4d6ada1ff": 1795453293647,
+          "01a1b0d8-da9e-7a49-93d0-b77eb96b1d31": 1795524275107,
+          "01a1b0d8-daca-77cb-a7a0-7ca5edeb9fd9": 1795073047975,
+          "01a1b0d8-dafa-7810-8cde-41508f3086af": 1795220674190,
+          "01a1b0d8-dafe-70d4-a186-70e9a6f010b6": 1795359182423,
+          "01a1b0d8-dae7-72b5-8481-1c297ce79b8c": 1795419906876,
+          "01a1b0d8-dabb-716c-b890-24e26b086a8d": 1795418539883,
+          "01a1b0d8-da95-79c3-a627-ac177c611aec": 1795113292000,
+          "01a1b0d8-dad4-789f-93fe-90b7ea54a2c8": 1795106737089,
+          "01a1b0d8-da90-7cd8-896d-a7a6b0f7ad11": 1795520315401,
+          "01a1b0d8-da83-7953-80d6-d17f763823fe": 1795496969925,
+          "01a1b0d8-dadd-7082-af29-d19149f01fef": 1795423401836,
+          "01a1b0d8-dab7-762b-9e4f-76dab3d36027": 1794921383221,
+          "01a1b0d8-dad9-769f-83a6-ddebdb824489": 1795387190706,
+          "01a1b0d8-daf0-762e-881b-a81933053f76": 1795410274425,
+          "01a1b0d8-daa9-746a-aab9-7f8b8f0c9a77": 1795502874133,
+          "01a1b0d8-db04-781e-9495-7c741791e9be": 1795197429371,
+          "01a1b0d8-dac5-7e94-9cb1-312f6b1d96f5": 1795190991098,
+          "01a1b0d8-da76-72ca-baf9-f88e4e7ecd47": 1795452501815,
+          "01a1b0d8-daa3-7f08-9cd2-7c3ae3e8ead2": 1795433045289
+        }
+      }
+    },
+    "meta": null,
+    "nodeGroups": [],
+    "pinData": null,
+    "versionId": "2551d9f7-53c5-4865-81f8-a0367a0839a6",
+    "activeVersionId": "e7da4913-e750-4f23-a219-d6ef413e143f",
+    "versionCounter": 20,
+    "triggerCount": 2,
+    "sourceWorkflowId": null,
+    "tags": [],
+    "shared": [
+      {
+        "updatedAt": "2026-11-12T14:02:30.576Z",
+        "createdAt": "2026-11-12T14:02:30.576Z",
+        "role": "workflow:owner",
+        "workflowId": "MDgaky0causal01",
+        "projectId": "A8A7NRYxjs1mPyn5",
+        "project": {
+          "updatedAt": "2026-11-12T14:25:55.498Z",
+          "createdAt": "2026-11-12T14:02:06.110Z",
+          "id": "A8A7NRYxjs1mPyn5",
+          "name": "GHOSTS Admin <admin@ghosts.local>",
+          "type": "personal",
+          "icon": null,
+          "description": null,
+          "customTelemetryTags": [],
+          "creatorId": "0ae9217b-3ece-48a9-85fb-941b033c2374"
+        }
+      }
+    ],
+    "versionMetadata": {
+      "name": null,
+      "description": null
+    }
+  }
+]

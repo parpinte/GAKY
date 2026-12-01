@@ -1,0 +1,91 @@
+---
+# We deploy the maintained community stack (deviantony/docker-elk):
+# Elasticsearch + Logstash + Kibana, wired together, with a Beats input on 5044.
+elk_base_dir: /opt/docker-elk
+elk_repo: "https://github.com/deviantony/docker-elk.git"
+elk_repo_version: "release-8.x"        # 8.x series branch (mature; matches 8.x Beats)
+
+# Elastic stack version pinned into the repo's .env (bump if a tag 404s on pull).
+elk_version: "8.15.3"
+
+# JVM heap - override the repo's tiny 512m/256m dev defaults. M18 is 8 GB.
+elk_es_heap: "3g"
+elk_ls_heap: "1g"
+
+# Lab password for the built-in users (elastic / logstash_internal / kibana_system).
+# deviantony's default is 'changeme' - kept simple & insecure on purpose (lab).
+elk_password: "changeme"
+
+# Kibana Alerting/Rules need saved-object encryption keys (must be >=32 chars). Lab-static.
+elk_kibana_encryption_key: "gaky_lab_kibana_encsavedobjects_key_0001"
+elk_kibana_security_key: "gaky_lab_kibana_security_session_key_0001"
+elk_kibana_reporting_key: "gaky_lab_kibana_reporting_key_00000000001"
+
+# Detection-rule provisioning (best-effort; installing prebuilt rules needs Kibana to reach
+# the Elastic package registry). Install all prebuilt rules, enable the Windows set, and
+# disable the ML "ProblemChild" rules that can't work without Elastic's LotL ML package.
+elk_install_prebuilt_rules: true
+elk_enable_windows_rules: true
+# Import the hand-written GAKY detection rules (threat-intel/C2/DB-exfil/web-attack + the Wazuh
+# alert severity rules) shipped in files/gaky-custom-rules.ndjson. Prebuilt rules are immutable
+# Elastic content; these custom ones are NOT part of that set and must be imported separately.
+elk_import_custom_rules: true
+elk_custom_rules_file: gaky-custom-rules.ndjson     # (legacy single-file var; kept for reference)
+# All custom detection-rule NDJSONs imported into the Kibana detection engine. Add a file here to
+# ship another set. gaky-demo-scenario-rules.ndjson = the paired attacker + benign-false-positive
+# rules for the article demo narrative (13 ATK + 13 BEN; see article/sections 07b / the design doc).
+elk_custom_rules_files:
+  - gaky-custom-rules.ndjson
+  - gaky-demo-scenario-rules.ndjson
+
+# Install the official integration PACKAGES (ingest pipelines + ECS field mappings + index
+# templates) via Kibana's EPM API. This is package management, NOT Fleet enrollment and NOT
+# Beats - no Fleet Server, no agent policy. These packages provide the parsing/normalisation the
+# prebuilt Windows/System/Sysmon/PowerShell detection rules depend on (event.category, process.*,
+# powershell.file.script_block_text, ...). Installed BEFORE agents ship so the logs-system.*/
+# logs-windows.* data streams are created with the integration templates + default_pipeline.
+# Needs Kibana to reach the Elastic Package Registry - the SAME EPR the prebuilt-rules install
+# already uses, so if rules downloaded, these will too.
+elk_install_integrations: true
+# Broad set so the pipelines/mappings/rules for your CURRENT and PLANNED sources are all
+# pre-loaded. Installing a package is just assets (ingest pipelines, ECS mappings, index
+# templates, rules) - NO agent, NO policy, NO Fleet Server, NO API key. Data only needs to
+# arrive later with that integration's dataset name to be parsed + trigger its rules. Add a
+# package name here to ready another source.
+elk_integration_packages:
+  - system            # Windows Security/Application/System + Linux auth/syslog
+  - windows           # Sysmon, PowerShell, PowerShell/Operational, Forwarded
+  - suricata          # IDS eve.json (the SOC Suricata box)
+  - zeek              # NSM conn/dns/http/ssl/kerberos/... (the SOC Zeek sensor)
+  - network_traffic   # Packetbeat-style HTTP / DNS / TLS decode + flows (DMZ mirror)
+  - nginx             # reverse proxy access/error logs
+  - apache            # web server / DVWA
+  - iptables          # Linux firewall logs (router / central firewall)
+  - auditd_manager    # Linux execve/process auditing (kernel netlink) - gaky.elastic_agent audit/auditd input
+
+# Per-DATASET pipeline guard (see the third EPM self-heal in tasks/main.yml). EPM sometimes
+# creates SOME of a package's dataset ingest pipelines and silently skips others; the skipped
+# datasets are then rejected at ingest and never appear (observed: system WITHOUT logs-system.auth,
+# windows WITHOUT logs-windows.powershell*). The self-heal force-reinstalls a package if ANY of
+# its datasets listed here has no logs-<pkg>.<dataset>-* pipeline. Keep the detection-critical
+# datasets here (the Windows Security channel + Linux auth + PowerShell are what the AD-attack
+# rules depend on).
+elk_required_dataset_pipelines:
+  system: [auth, syslog, security, system, application]
+  windows: [sysmon_operational, powershell, powershell_operational]
+
+# Fourth self-heal (see tasks/main.yml). Some packages' main dataset pipeline calls a
+# `logs-<pkg>.<ds>-<ver>-compatibility` SUB-pipeline. EPM can create the main pipeline but skip
+# the sub-pipeline (partial install), so EVERY doc then fails: "Pipeline processor configured
+# for non-existent pipeline [...-compatibility]". The per-dataset check above only verifies the
+# MAIN pipeline (which exists), so it misses this. List the datasets that have a -compatibility
+# sub-pipeline here; the role force-reinstalls the package if the sub-pipeline is missing.
+elk_compat_pipeline_datasets:
+  network_traffic: [flow, dns, http, tls, icmp]
+
+# ML-based ANOMALY detection (unusual process/network/auth, DGA, web/mail anomalies, the ML
+# detection rules, etc.) needs a Platinum feature set. docker-elk defaults to a BASIC license,
+# which has NO ML anomaly jobs. Start a 30-day self-service trial to unlock ML. One-time per
+# cluster; reverts to basic after 30 days. OFF by default so you don't burn the trial before
+# you're ready - flip to true when you actually want ML/anomaly detection running.
+elk_start_trial_license: false

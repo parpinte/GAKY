@@ -1,0 +1,44 @@
+---
+# gaky.ludus_fleet — stand up a Fleet Server on the ELK box (co-located with the
+# deviantony/docker-elk stack from gaky.ludus_elk) and preconfigure Fleet so every
+# corporate endpoint runs a Fleet-MANAGED Elastic Agent that ships ES-DIRECT.
+# Lab posture: Fleet Server speaks plain HTTP on :8220 (FLEET_SERVER_INSECURE_HTTP),
+# agents enroll with --insecure. ES is docker-elk's HTTP :9200 + basic auth.
+
+fleet_base_dir: /opt/docker-elk            # == elk_base_dir (same box, same stack)
+fleet_version: "8.15.3"                     # == elk_version / the agent version
+fleet_es_user: elastic
+fleet_es_password: changeme                 # == elk_password (lab default)
+
+# The box IP that agents (on other VLANs) and this box use to reach ES + Fleet Server.
+# Set per-VM in range-config (role_vars.fleet_server_host_ip).
+fleet_server_host_ip: "10.12.50.16"
+fleet_server_port: 8220
+fleet_es_host_url: "http://{{ fleet_server_host_ip }}:9200"
+fleet_server_url: "http://{{ fleet_server_host_ip }}:{{ fleet_server_port }}"
+
+fleet_service_token_name: gaky-fleet-token
+fleet_scenario_id: baseline                # dataset-run label stamped on all agent data
+
+# Endpoint agent policies. Each becomes one enrollment token the agent role fetches by
+# policy_id. Listing a package with no inputs makes Fleet generate its DEFAULT inputs.
+fleet_policies:
+  - name: "GAKY - Windows Endpoints"
+    id: gaky-windows
+    log_profile: windows
+    packages: [system, windows]
+  - name: "GAKY - Linux Servers"
+    id: gaky-linux
+    log_profile: linux
+    packages: [system]
+
+# --- Elastic Defend (EDR) on the Windows policy --------------------------------------------
+# Adds the endpoint integration to gaky-windows with ALL protections OFF: it ships rich EDR
+# telemetry for the dataset but BLOCKS NOTHING, so the IIS-RCE reverse shell (and other attack
+# paths) succeed. This was done by hand on the live range (memory: iis-initial-access-and-defend)
+# and no role installed it — so a redeploy would omit it. Body: templates/elastic-defend-policy.json.j2
+# DISABLED BY DECISION (user, 2026-10-05): Elastic Defend stays OFF — do NOT re-enable.
+# Leaving it false means the fleet role does not create the elastic-defend endpoint policy,
+# so no Defend/EDR runs on the gaky-windows endpoints (attack paths unobstructed). The task's
+# earlier bugs are fixed (['items'] + no from_json), so this is a deliberate off, not a workaround.
+fleet_enable_elastic_defend: false

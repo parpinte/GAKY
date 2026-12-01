@@ -1,0 +1,104 @@
+---
+# Chocolatey bootstrap can hit transient per-box Windows hiccups (e.g. CreateProcessW
+# "Access is denied" Win32ErrorCode 5 while the box is still settling). Retry a few times;
+# if it still fails on one box, don't abort the whole range deploy — desktop apps are
+# non-critical (they exist for GHOSTS browser realism). Subsequent app installs are gated
+# on choco actually being present.
+- name: Install Chocolatey if missing
+  ansible.windows.win_shell: |
+    if (-not (Get-Command choco.exe -ErrorAction SilentlyContinue)) {
+      Set-ExecutionPolicy Bypass -Scope Process -Force
+      [System.Net.ServicePointManager]::SecurityProtocol = 3072
+      iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
+    }
+  args:
+    creates: 'C:\ProgramData\chocolatey\bin\choco.exe'
+  register: ws_choco_boot
+  retries: 5
+  delay: 20
+  until: (ws_choco_boot.rc | default(0)) == 0
+  failed_when: false
+
+- name: Check whether Chocolatey is present
+  ansible.windows.win_stat:
+    path: 'C:\ProgramData\chocolatey\bin\choco.exe'
+  register: ws_choco_exe
+
+- name: Warn if Chocolatey could not be installed on this host (apps skipped)
+  ansible.builtin.debug:
+    msg: "Chocolatey not installed on this host — skipping desktop apps (non-critical). Re-run the role to retry."
+  when: not (ws_choco_exe.stat.exists | default(false))
+
+# Chocolatey installs machine-wide (Program Files), so every user gets the apps.
+- name: Install the free desktop apps (machine-wide)
+  ansible.windows.win_shell: "C:\\ProgramData\\chocolatey\\bin\\choco.exe install -y --no-progress --ignore-checksums {{ ws_apps_windows_choco | join(' ') }}"
+  register: ws_choco
+  changed_when: "'installed 0/' not in ws_choco.stdout"
+  failed_when: ws_choco.rc != 0 and ws_choco.rc != 1641 and ws_choco.rc != 3010
+  when: ws_choco_exe.stat.exists | default(false)
+
+# Developer tools (VS Code) — dev workstations only.
+- name: Install developer apps (dev workstations only)
+  ansible.windows.win_shell: "C:\\ProgramData\\chocolatey\\bin\\choco.exe install -y --no-progress --ignore-checksums {{ ws_apps_windows_dev_choco | join(' ') }}"
+  register: ws_choco_dev
+  changed_when: "'installed 0/' not in ws_choco_dev.stdout"
+  failed_when: ws_choco_dev.rc != 0 and ws_choco_dev.rc != 1641 and ws_choco_dev.rc != 3010
+  when:
+    - ws_choco_exe.stat.exists | default(false)
+    - ws_apps_include_dev_tools | bool
+
+# On non-dev workstations, remove any dev tools (e.g. VS Code) — HR/Finance/Exec/etc.
+# have no business with an IDE; keeps the persona software realistic.
+- name: Remove developer apps on non-dev workstations
+  ansible.windows.win_shell: 'C:\ProgramData\chocolatey\bin\choco.exe uninstall -y {{ ws_apps_windows_dev_choco | join(" ") }}; exit 0'
+  changed_when: false
+  failed_when: false
+  when:
+    - ws_choco_exe.stat.exists | default(false)
+    - not (ws_apps_include_dev_tools | bool)
+
+- name: Remove Thunderbird (Outlook is the mail client)
+  ansible.windows.win_shell: 'C:\ProgramData\chocolatey\bin\choco.exe uninstall -y thunderbird; exit 0'
+  changed_when: false
+  failed_when: false
+  when: ws_choco_exe.stat.exists | default(false)
+
+# -------- Developer code-push helper + git credential store (dev workstation only) ----------
+# Ships devsync.ps1 and configures a git credential store for the dev persona, so the GHOSTS
+# code activity runs PLAIN git (git.exe clone/pull/commit/push against origin) instead of a
+# `powershell -EncodedCommand <base64>` wrapper with an inline-password URL. A .git-credentials
+# file is exactly what a real developer box has, so auth happens off the command line. See the
+# dataset-realism audit (code-commit remediation).
+- name: Deploy the devsync helper (Windows dev box)
+  ansible.windows.win_copy:
+    src: devsync.ps1
+    dest: 'C:\ProgramData\GAKY\devsync.ps1'
+  when: ws_apps_devsync_enabled | default(false) | bool
+
+- name: Configure the git credential store for the dev persona
+  when:
+    - ws_apps_devsync_enabled | default(false) | bool
+    - (ws_apps_devsync_user | default('')) | length > 0
+  vars:
+    _home: 'C:\Users\{{ ws_apps_devsync_user }}'
+    _email: "{{ ws_apps_devsync_email | default(ws_apps_devsync_user ~ '@gaky.eu', true) }}"
+  block:
+    - name: Write .git-credentials (off-command-line auth, like a real dev box)
+      ansible.windows.win_copy:
+        content: "http://{{ ws_apps_devsync_user }}:{{ ws_apps_devsync_gitea_password }}@{{ ws_apps_gitea_host }}\n"
+        dest: '{{ _home }}\.git-credentials'
+    # The empty `helper =` resets the helper list so Git for Windows' SYSTEM-level
+    # Credential Manager (GCM) is cleared for this user; `store` (reads .git-credentials)
+    # is then the only helper, so pushes auth off the command line without a GCM prompt.
+    - name: Write .gitconfig (force credential.helper store over GCM + identity)
+      ansible.windows.win_copy:
+        content: |
+          [user]
+          	name = {{ ws_apps_devsync_user }}
+          	email = {{ _email }}
+          [credential]
+          	helper =
+          	helper = store
+          [pull]
+          	rebase = true
+        dest: '{{ _home }}\.gitconfig'

@@ -1,0 +1,24 @@
+---
+galaxy_info:
+  role_name: ludus_mail
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    DMZ mail server on mail.gaky.eu: docker-mailserver (Postfix + Dovecot) plus a
+    Roundcube webmail container. DELIBERATELY INSECURE: no TLS (plaintext IMAP/SMTP
+    auth), sender spoofing allowed, no fail2ban/antispam. 25 mailboxes provisioned
+    from a CSV (passwords reused from the OpenCloud set). Thunderbird-compatible.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - mail
+    - postfix
+    - dovecot
+    - roundcube
+    - ludus
+    - vulnerable
+dependencies: []

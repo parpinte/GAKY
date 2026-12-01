@@ -1,0 +1,13 @@
+---
+# ===== FreeIPA client enrolment (join a Linux box to ipa.gaky.lab) =====
+ipa_domain: "ipa.gaky.lab"
+ipa_server_fqdn: "bru-ipa01.ipa.gaky.lab"
+ipa_server_ip: "10.12.12.11"
+
+# Credential used to enrol. Simplest = the IPA admin principal + password.
+# (Production would use a per-host one-time password instead.)
+ipa_enroll_principal: "admin"
+ipa_enroll_password: "GakyIPAadmin#2026"
+
+ipa_mkhomedir: true          # create home dirs on first login
+ipa_realm: "IPA.GAKY.LAB"

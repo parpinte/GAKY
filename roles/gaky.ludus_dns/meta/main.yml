@@ -1,0 +1,21 @@
+---
+galaxy_info:
+  role_name: ludus_dns
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Authoritative BIND9 for the public company domain (gaky.eu) with split-horizon
+    views: an external view exposing only DMZ/public records, and an internal view
+    that also serves soc.gaky.eu. Query logging enabled for SOC telemetry.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - dns
+    - bind9
+    - ludus
+# Uses only ansible.builtin - no extra collections required.
+dependencies: []

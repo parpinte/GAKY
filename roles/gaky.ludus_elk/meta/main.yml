@@ -1,0 +1,24 @@
+---
+galaxy_info:
+  role_name: ludus_elk
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Deploys the maintained deviantony/docker-elk stack (Elasticsearch + Logstash +
+    Kibana) via Docker Compose on the SOC collector box. Replaces the native Wazuh
+    stack. Logstash exposes a Beats input on :5044 for all endpoint agents. Lab
+    security defaults (elastic/changeme), heaps raised, vm.max_map_count handled.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - elk
+    - elasticsearch
+    - logstash
+    - kibana
+    - siem
+    - ludus
+dependencies: []

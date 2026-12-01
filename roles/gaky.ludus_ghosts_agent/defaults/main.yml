@@ -1,0 +1,113 @@
+---
+# =====================================================================================
+# gaky.ludus_ghosts_agent  —  install + configure the GHOSTS client on a workstation.
+# Windows  -> full client (.NET Framework 4.6.1+), C:\exercise\ghosts, run as ghosts.exe
+# Linux    -> Universal client (.NET 9),  /opt/ghosts,  systemd service (non-root user)
+# Docs: https://cmu-sei.github.io/GHOSTS/quickstart/ + core/client.md
+# =====================================================================================
+
+# API the clients connect to — MUST be the server's management-VLAN IP, with /api suffix.
+ghosts_api_url: "http://10.12.100.10:5000/api"
+
+# Poll/report interval in ms (ClientUpdates.CycleSleep + ClientResults.CycleSleep). Effective
+# delay = value + a small -1s..+2s jitter (Jitter.Basic), no floor below ~2000ms. Release
+# binaries default to 300000 (5 min); we set 30000 (~30s) so pushed timelines apply and
+# results post back quickly. The agent writes this into the extracted client config, so it
+# takes effect on our deployed clients (the source-template default does not reach us).
+ghosts_client_cycle_sleep_ms: 30000
+
+# ---- Client download ----
+# The role resolves the latest release asset from the GitHub API (matched by regex);
+# set a *_download_url to pin an exact asset instead.
+ghosts_release_api: "https://api.github.com/repos/cmu-sei/GHOSTS/releases/latest"
+ghosts_win_download_url: "https://github.com/cmu-sei/GHOSTS/releases/download/v9.0.0/ghosts-client-windows-x64.zip"
+ghosts_win_asset_regex: "(?i)windows"
+ghosts_linux_download_url: "https://github.com/cmu-sei/GHOSTS/releases/download/v9.0.0/ghosts-client-universal-linux-x64.zip"
+ghosts_linux_asset_regex: "(?i)(universal|linux)"
+
+# ---- Browser automation ----
+# The BrowserFirefox/BrowserChrome handlers drive the browser via a WebDriver that MUST
+# sit in the client's own directory. geckodriver = Firefox. Without it the browser handler
+# throws and no window opens (while cmd/PowerShell handlers keep working).
+# DEFAULT OFF: cmd/PowerShell/Notepad handlers need nothing extra. Flip to true (and set
+# ghosts_install_firefox) when you want BrowserFirefox timelines.
+ghosts_install_geckodriver: false
+ghosts_geckodriver_version: "0.35.0"
+ghosts_geckodriver_win_url: "https://github.com/mozilla/geckodriver/releases/download/v{{ ghosts_geckodriver_version }}/geckodriver-v{{ ghosts_geckodriver_version }}-win64.zip"
+ghosts_geckodriver_linux_url: "https://github.com/mozilla/geckodriver/releases/download/v{{ ghosts_geckodriver_version }}/geckodriver-v{{ ghosts_geckodriver_version }}-linux64.tar.gz"
+
+# Install Firefox so the browser handler has a browser to drive (best-effort). DEFAULT OFF.
+ghosts_install_firefox: false
+
+# Run the in-session window janitor (per-logon scheduled task) that closes Office/Outlook windows
+# GHOSTS opens but never closes (modern Office is SDI: one process, many windows -> 10-30+ pile up).
+ghosts_window_janitor: true
+
+# ---- Windows (full client) ----
+ghosts_win_dir: 'C:\exercise\ghosts'
+# Optional autologon so the NPC runs unattended (GUI handlers need an interactive session).
+ghosts_win_autologon: false
+ghosts_win_autologon_domain: "GAKY"
+ghosts_win_autologon_user: ""
+ghosts_win_autologon_password: ""
+
+# ---- Linux (Universal client, .NET 9) ----
+ghosts_linux_dir: "/opt/ghosts"
+ghosts_linux_user: "developer"          # local non-root user the role creates (fallback login identity)
+# Who the desktop session AUTOLOGINS and the client RUNS AS. Defaults to the local
+# ghosts_linux_user. Point it at an AD/SSSD user (with ghosts_linux_login_is_domain: true) so the
+# generated activity is attributed to the REAL persona instead of a generic local 'developer'.
+# When domain, the local user is NOT created and the AD home + uid/gid are resolved via getent
+# (so gaky.ludus_linux_join MUST run before this role on that box).
+ghosts_linux_login_user: "{{ ghosts_linux_user }}"
+ghosts_linux_login_is_domain: false
+ghosts_linux_dll: "Ghosts.Client.Universal.dll"
+# v9.0.0 universal-linux zip nests the client here (DLL, config/, geckodriver live in it)
+ghosts_linux_run_dir: "/opt/ghosts/publish/linux-x64"
+
+# ---- Tier-3 de-fingerprinting (reconstructed from the ghosts-tier3-source-fixes memory) ----
+# Reduce GHOSTS/tooling artefacts at source so the benign traffic reads more like a human.
+ghosts_defingerprint: true
+
+# Firefox autoconfig (Windows): kill Mozilla Remote Settings/telemetry background traffic
+# (~65% of range DNS, amplified by GHOSTS relaunching Firefox per browse). Static files.
+ghosts_ff_autoconfig: true
+ghosts_ff_install_dir: 'C:\Program Files\Mozilla Firefox'
+
+# Linux client NLog console spam: the Universal client logs Trace->stdout->journal->syslog->ELK
+# (was ~71% of dev-box syslog). Raise the console logger to Error (file logs keep everything).
+ghosts_linux_nlog_minlevel: "Error"
+
+# "Missing Human" workday cycle (Windows): daily logon/logoff so the box shows a real
+# interactive session lifecycle + Logon Type 2 (needs SyncForegroundPolicy). INTRUSIVE — it
+# reboots/logs off on a schedule and REQUIRES autologon configured (ghosts_win_autologon).
+# Default OFF: enable per-host in role_vars once validated on the rebuilt range. Stagger the
+# times per host (range TZ Europe/Brussels): starts 07:25-08:20, ends 17:05-18:10.
+ghosts_workday_sim: false
+ghosts_workday_start_time: "08:00"
+ghosts_workday_end_time: "17:30"
+
+# ---- Empty client timeline (run ONLY server-pushed timelines) ----
+# The release client ships a STOCK config/timeline.json whose handlers (BrowserFirefox
+# `random`, Word/Excel/PowerPoint, Command) make the client generate its OWN unlabeled
+# activity, independent of the server — polluting the dataset ("GHOSTS doing stuff it
+# shouldn't"). Overwrite it with an empty handler list so the client executes ONLY the
+# timelines the n8n workflow pushes via the API. Set false to keep the stock timeline.
+gaky_empty_client_timeline: true
+
+# ---- Linux client log cap (stop the runaway log that fills the disk) ----
+# The Universal client's own instance log (logs/<guid>.log) is NOT the nlog app.log target
+# (that's already size-capped); a naming bug recursed it to <guid>.log.log.log... and it
+# grew to 124 GB, filling dev-1/dev-2, which killed rsyslog -> no logs shipped to ELK. A
+# 15-min systemd timer truncates any log in the client logs dir over the cap so a box can
+# never fill its disk again. Set false to disable.
+gaky_cap_client_log: true
+ghosts_linux_log_cap_mb: 50
+
+# ---- Patched (de-fingerprinted) client from gaky.ludus_ghosts_build ----
+# When true, after installing the stock client (which supplies the ~220 third-party DLLs) the
+# role swaps in the two PATCHED first-party assemblies (ghosts.exe + ghosts.domain.dll) built
+# on GK-BUILD01 and fetched to the control node. Requires the build role to have run first
+# (order via depends_on in range-config). Only the two first-party assemblies differ.
+ghosts_use_patched_client: false
+ghosts_patched_artifacts_dir: "/tmp/gaky-ghosts-patched"   # == gaky.ludus_ghosts_build fetch dir (control node)

@@ -1,0 +1,2010 @@
+[
+ {
+  "username": "g.dubois",
+  "first_name": "Georges",
+  "last_name": "Dubois",
+  "email": "g.dubois@gaky.lab",
+  "job_role": "Finance Director",
+  "department": [
+   "Finance"
+  ],
+  "age": 55,
+  "seniority": "Executive",
+  "areas_of_expertise": [
+   "Budget Allocation",
+   "Financial Auditing",
+   "Corporate Tax"
+  ],
+  "work_habits": "Arrives early, reviews ledgers before emails. Highly formal communication style.",
+  "frequent_contacts": [
+   "c.vandamme",
+   "p.laurent",
+   "dkim",
+   "r.beckers"
+  ],
+  "hobbies": [
+   "Classical music",
+   "Numismatics",
+   "Tennis"
+  ],
+  "recent_history": [
+   "Emailed Claire Vandamme to review the Q3 budget projections.",
+   "Reviewed the monthly expense report from the marketing department.",
+   "Logged into the MinFin portal to check corporate tax deadlines.",
+   "Approved a capital expenditure request for the Dev team's new servers.",
+   "Created a draft for the upcoming board financial presentation."
+  ]
+ },
+ {
+  "username": "p.laurent",
+  "first_name": "Pierre",
+  "last_name": "Laurent",
+  "email": "p.laurent@gaky.lab",
+  "job_role": "Financial Controller",
+  "department": [
+   "Finance"
+  ],
+  "age": 42,
+  "seniority": "Senior",
+  "areas_of_expertise": [
+   "Risk Management",
+   "Internal Controls",
+   "Compliance"
+  ],
+  "work_habits": "Detail-oriented, relies heavily on complex Excel macros. Prefers asynchronous chat over calls.",
+  "frequent_contacts": [
+   "g.dubois",
+   "dkim",
+   "nbensalah",
+   "mchen"
+  ],
+  "hobbies": [
+   "Cycling",
+   "Photography",
+   "Cooking"
+  ],
+  "recent_history": [
+   "Conducted a random audit on Q2 expense reimbursements.",
+   "Sent a compliance update memo to the finance team.",
+   "Updated the internal controls documentation for vendor onboarding.",
+   "Reviewed Mei Chen's weekly accounts payable run.",
+   "Searched for updates on IFRS 16 lease accounting changes."
+  ]
+ },
+ {
+  "username": "c.vandamme",
+  "first_name": "Claire",
+  "last_name": "Vandamme",
+  "email": "c.vandamme@gaky.lab",
+  "job_role": "Finance VP",
+  "department": [
+   "Finance",
+   "Executives",
+   "IT Steering"
+  ],
+  "age": 48,
+  "seniority": "Executive",
+  "areas_of_expertise": [
+   "Strategic Finance",
+   "M&A",
+   "Investor Relations"
+  ],
+  "work_habits": "Spends most of the day in meetings. Delegates heavily but expects daily summary reports.",
+  "frequent_contacts": [
+   "g.dubois",
+   "dkim",
+   "r.beckers",
+   "irossi"
+  ],
+  "hobbies": [
+   "Marathon running",
+   "Modern art",
+   "Skiing"
+  ],
+  "recent_history": [
+   "Met with Isabella Rossi to discuss the Mobilia subsidiary integration.",
+   "Reviewed the 'Mobilia_Acquisition_ROI_Analysis.xlsx' document.",
+   "Sent a high-level financial summary to the executive board.",
+   "Requested a headcount forecast from Amira Trabelsi.",
+   "Read the Financial Times morning briefing."
+  ]
+ },
+ {
+  "username": "t.moreau",
+  "first_name": "Thomas",
+  "last_name": "Moreau",
+  "email": "t.moreau@gaky.lab",
+  "job_role": "Financial Analyst",
+  "department": [
+   "Finance"
+  ],
+  "age": 28,
+  "seniority": "Mid-Level",
+  "areas_of_expertise": [
+   "Data Modeling",
+   "Variance Analysis",
+   "Market Forecasting"
+  ],
+  "work_habits": "Fast-paced, constantly multi-tasking. Leaves many browser tabs open simultaneously.",
+  "frequent_contacts": [
+   "rklein",
+   "p.laurent",
+   "g.dubois"
+  ],
+  "hobbies": [
+   "Esports",
+   "Craft beer brewing",
+   "Bouldering"
+  ],
+  "recent_history": [
+   "Updated the 'Profit_and_Loss_Variance_Analysis.xlsx' spreadsheet.",
+   "Pulled historical Euribor rates for a forecast model.",
+   "Messaged Robert Klein regarding a discrepancy in the Q2 sales figures.",
+   "Attended a virtual training on advanced PowerBI features.",
+   "Searched for lunch spots near the Brussels office."
+  ]
+ },
+ {
+  "username": "r.beckers",
+  "first_name": "Robert",
+  "last_name": "Beckers",
+  "email": "r.beckers@gaky.lab",
+  "job_role": "Chief Executive Officer",
+  "department": [
+   "Executives",
+   "IT Steering"
+  ],
+  "age": 58,
+  "seniority": "C-Suite",
+  "areas_of_expertise": [
+   "Corporate Strategy",
+   "Operations Management",
+   "Leadership"
+  ],
+  "work_habits": "High-level delegator. Emails are usually one or two sentences. Focuses on long-term goals.",
+  "frequent_contacts": [
+   "irossi",
+   "s.declercq",
+   "c.vandamme",
+   "v.leroy"
+  ],
+  "hobbies": [
+   "Sailing",
+   "Philanthropy",
+   "Golf"
+  ],
+  "recent_history": [
+   "Co-signed a corporate communication with Isabella Rossi regarding company performance.",
+   "Reviewed the quarterly IT steering committee slide deck.",
+   "Approved the final budget for the new Tunis manufacturing line.",
+   "Emailed Victor Leroy regarding the latest security audit results.",
+   "Read an article on global supply chain resilience."
+  ]
+ },
+ {
+  "username": "j.beckers",
+  "first_name": "Julien",
+  "last_name": "Beckers",
+  "email": "j.beckers@gaky.lab",
+  "job_role": "Sales Lead",
+  "department": [
+   "Executives",
+   "Finance"
+  ],
+  "age": 35,
+  "seniority": "Director",
+  "areas_of_expertise": [
+   "B2B Sales",
+   "Client Negotiation",
+   "CRM Management"
+  ],
+  "work_habits": "Outgoing and communicative. Spends a lot of time on video calls with external clients.",
+  "frequent_contacts": [
+   "r.declercq",
+   "p.baudoin",
+   "t.moreau"
+  ],
+  "hobbies": [
+   "Triathlons",
+   "Traveling",
+   "Car restoration"
+  ],
+  "recent_history": [
+   "Logged into the CRM to update the pipeline for Q3.",
+   "Sent a contract proposal to a prospective aerospace client.",
+   "Called Philippe Baudoin to align on the new business development strategy.",
+   "Reviewed the 'Sales_Forecast_Mobilia_Brands.xlsx' document.",
+   "Searched for business class flights to Milan."
+  ]
+ },
+ {
+  "username": "r.declercq",
+  "first_name": "Renaud",
+  "last_name": "Declercq",
+  "email": "r.declercq@gaky.lab",
+  "job_role": "Marketing Director",
+  "department": [
+   "Executives",
+   "IT Steering"
+  ],
+  "age": 44,
+  "seniority": "Director",
+  "areas_of_expertise": [
+   "Brand Strategy",
+   "Digital Marketing",
+   "Public Relations"
+  ],
+  "work_habits": "Creative and visual. Frequently shares large presentation files and uses design tools.",
+  "frequent_contacts": [
+   "j.beckers",
+   "s.declercq",
+   "lmoreau"
+  ],
+  "hobbies": [
+   "Photography",
+   "DJing",
+   "Graphic design"
+  ],
+  "recent_history": [
+   "Reviewed the new storefront wireframes sent by Lucas Moreau.",
+   "Approved the social media campaign budget for the upcoming quarter.",
+   "Drafted the 'Marketing_Strategy_Italian_Market.pptx' presentation.",
+   "Emailed Amira Trabelsi regarding a new hire for the SEO team.",
+   "Analyzed competitor digital ad spend on Bloomberg."
+  ]
+ },
+ {
+  "username": "s.declercq",
+  "first_name": "Stefan",
+  "last_name": "Declercq",
+  "email": "s.declercq@gaky.lab",
+  "job_role": "Chief Operating Officer",
+  "department": [
+   "Executives",
+   "IT Steering"
+  ],
+  "age": 49,
+  "seniority": "C-Suite",
+  "areas_of_expertise": [
+   "Process Optimization",
+   "Supply Chain",
+   "Vendor Management"
+  ],
+  "work_habits": "Highly analytical and pragmatic. Prefers bullet points and clear action items.",
+  "frequent_contacts": [
+   "r.beckers",
+   "abelhaj",
+   "c.vandamme"
+  ],
+  "hobbies": [
+   "Woodworking",
+   "Hiking",
+   "History podcasts"
+  ],
+  "recent_history": [
+   "Reviewed the 'Operations_KPI_Dashboard.xlsx' from the Mobilia subsidiary.",
+   "Emailed Ahmed Belhaj to discuss resolving a logistics bottleneck at the Tunis plant.",
+   "Approved a revised vendor contract for IT hardware procurement.",
+   "Read a McKinsey report on supply chain automation.",
+   "Sent a status update to the executive board on the ERP migration."
+  ]
+ },
+ {
+  "username": "p.baudoin",
+  "first_name": "Philippe",
+  "last_name": "Baudoin",
+  "email": "p.baudoin@gaky.lab",
+  "job_role": "Business Development",
+  "department": [
+   "IT Steering"
+  ],
+  "age": 41,
+  "seniority": "Director",
+  "areas_of_expertise": [
+   "Strategic Partnerships",
+   "Market Expansion",
+   "Contract Negotiation"
+  ],
+  "work_habits": "Networker, constantly sending emails to external domains. Travels frequently.",
+  "frequent_contacts": [
+   "j.beckers",
+   "r.declercq",
+   "irossi"
+  ],
+  "hobbies": [
+   "Wine tasting",
+   "Squash",
+   "Economics literature"
+  ],
+  "recent_history": [
+   "Drafted an initial partnership proposal for a European retail distributor.",
+   "Reviewed NDA templates with the legal department.",
+   "Emailed Julien Beckers with notes from a prospect meeting.",
+   "Searched LinkedIn for contacts at a target acquisition company.",
+   "Updated the strategic expansion roadmap presentation."
+  ]
+ },
+ {
+  "username": "v.leroy",
+  "first_name": "Victor",
+  "last_name": "Leroy",
+  "email": "v.leroy@gaky.lab",
+  "job_role": "Head of IT Security",
+  "department": [
+   "IT Steering"
+  ],
+  "age": 39,
+  "seniority": "Director",
+  "areas_of_expertise": [
+   "Zero Trust Architecture",
+   "Policy Definition",
+   "Compliance Auditing"
+  ],
+  "work_habits": "Methodical and cautious. Delegates tactical tasks to the SOC while focusing on architecture.",
+  "frequent_contacts": [
+   "kbouazizi",
+   "dcohen",
+   "rmansour",
+   "r.beckers"
+  ],
+  "hobbies": [
+   "Epic fantasy literature",
+   "Home automation",
+   "Chess"
+  ],
+  "recent_history": [
+   "Received a preliminary incident report from David Cohen.",
+   "Updated 'Zero_Trust_Migration_Strategy_v2.docx'.",
+   "Emailed Karim Bouazizi regarding mandatory security patching.",
+   "Reviewed cross-forest trust audit logs from Mobilia.",
+   "Approved procurement for new SIEM licensing."
+  ]
+ },
+ {
+  "username": "m.peeters",
+  "first_name": "Marc",
+  "last_name": "Peeters",
+  "email": "m.peeters@gaky.lab",
+  "job_role": "IT Systems Elder",
+  "department": [
+   "IT Steering"
+  ],
+  "age": 58,
+  "seniority": "Principal",
+  "areas_of_expertise": [
+   "Legacy Systems",
+   "Active Directory",
+   "Mainframe Maintenance"
+  ],
+  "work_habits": "Prefers command line over GUI. Rarely uses modern chat apps, relies heavily on email and documentation.",
+  "frequent_contacts": [
+   "kbouazizi",
+   "snguyen",
+   "v.leroy"
+  ],
+  "hobbies": [
+   "Amateur radio",
+   "Model trains",
+   "Sci-Fi movies"
+  ],
+  "recent_history": [
+   "Ran 'nltest /domain_trusts' to verify the Mobilia connection.",
+   "Updated 'Legacy_Systems_Decommission_Timeline.xlsx'.",
+   "Emailed Sophie Nguyen with instructions on safely patching a legacy SQL server.",
+   "Searched for Windows Server 2016 extended support dates.",
+   "Checked the status of dormant AD accounts."
+  ]
+ },
+ {
+  "username": "kbouazizi",
+  "first_name": "Karim",
+  "last_name": "Bouazizi",
+  "email": "kbouazizi@gaky.lab",
+  "job_role": "IT Manager",
+  "department": [
+   "IT"
+  ],
+  "age": 43,
+  "seniority": "Manager",
+  "areas_of_expertise": [
+   "IT Infrastructure",
+   "Vendor Management",
+   "Budgeting"
+  ],
+  "work_habits": "Balances technical work with administrative duties. Spends significant time reviewing SLAs.",
+  "frequent_contacts": [
+   "mwebb",
+   "snguyen",
+   "lhaddad",
+   "v.leroy"
+  ],
+  "hobbies": [
+   "Football",
+   "DIY home repairs",
+   "Cooking"
+  ],
+  "recent_history": [
+   "Approved a hardware order submitted by Leila Haddad.",
+   "Reviewed the 'Q3_IT_Infrastructure_Budget.xlsx' file.",
+   "Emailed Victor Leroy confirming the rollout of the new LAPS policy.",
+   "Checked Gartner reports on infrastructure trends.",
+   "Led the weekly IT team standup."
+  ]
+ },
+ {
+  "username": "snguyen",
+  "first_name": "Sophie",
+  "last_name": "Nguyen",
+  "email": "snguyen@gaky.lab",
+  "job_role": "Systems Administrator",
+  "department": [
+   "IT"
+  ],
+  "age": 32,
+  "seniority": "Mid-Level",
+  "areas_of_expertise": [
+   "Virtualization",
+   "Linux Servers",
+   "Automation"
+  ],
+  "work_habits": "Highly automated workflow. Relies heavily on scripts and configuration management tools.",
+  "frequent_contacts": [
+   "kbouazizi",
+   "m.peeters",
+   "ikacem"
+  ],
+  "hobbies": [
+   "Rock climbing",
+   "Board games",
+   "IoT tinkering"
+  ],
+  "recent_history": [
+   "Deployed a new Proxmox container for the dev staging environment.",
+   "Ran a PowerShell script to audit excessive memory usage on the HQ file server.",
+   "Updated the 'GAKY_AD_Topology_Map.pptx' diagram.",
+   "Researched Docker container escape vulnerabilities.",
+   "Assisted Ines Kacem with a reverse proxy configuration."
+  ]
+ },
+ {
+  "username": "mwebb",
+  "first_name": "Marcus",
+  "last_name": "Webb",
+  "email": "mwebb@gaky.lab",
+  "job_role": "Network Administrator",
+  "department": [
+   "IT"
+  ],
+  "age": 36,
+  "seniority": "Mid-Level",
+  "areas_of_expertise": [
+   "Routing & Switching",
+   "VPN Configuration",
+   "Firewall Rulesets"
+  ],
+  "work_habits": "Constantly monitoring network dashboards. Quickly responds to latency complaints.",
+  "frequent_contacts": [
+   "kbouazizi",
+   "snguyen",
+   "kwright"
+  ],
+  "hobbies": [
+   "Mountain biking",
+   "Drone photography",
+   "Gaming"
+  ],
+  "recent_history": [
+   "Traced a routing issue between the HQ and the Tunis plant.",
+   "Updated the 'VLAN_Subnet_Allocations_Master.xlsx' sheet.",
+   "Modified the firewall ruleset to allow new SIEM traffic.",
+   "Searched for BGP routing optimization techniques.",
+   "Emailed Karim Bouazizi regarding a required firmware update for the core switches."
+  ]
+ },
+ {
+  "username": "lhaddad",
+  "first_name": "Leila",
+  "last_name": "Haddad",
+  "email": "lhaddad@gaky.lab",
+  "job_role": "Helpdesk Lead",
+  "department": [
+   "Helpdesk"
+  ],
+  "age": 30,
+  "seniority": "Lead",
+  "areas_of_expertise": [
+   "ITSM",
+   "End-User Support",
+   "Incident Escalation"
+  ],
+  "work_habits": "Patient and organized. Spends most of the day in the ticketing system and writing documentation.",
+  "frequent_contacts": [
+   "trivera",
+   "kbouazizi",
+   "goconnor"
+  ],
+  "hobbies": [
+   "Baking",
+   "Kickboxing",
+   "True crime podcasts"
+  ],
+  "recent_history": [
+   "Reviewed the 'Ticket_Metrics_July.xlsx' report.",
+   "Escalated a complex active directory locking issue to Marc Peeters.",
+   "Emailed Grace OConnor confirming new hire laptop provisioning.",
+   "Updated the internal ITIL escalation matrix.",
+   "Approved a password reset request via PowerShell."
+  ]
+ },
+ {
+  "username": "trivera",
+  "first_name": "Tomas",
+  "last_name": "Rivera",
+  "email": "trivera@gaky.lab",
+  "job_role": "Helpdesk Technician",
+  "department": [
+   "Helpdesk",
+   "Workstation Admins"
+  ],
+  "age": 24,
+  "seniority": "Junior",
+  "areas_of_expertise": [
+   "Hardware Troubleshooting",
+   "OS Deployment",
+   "Printer Configuration"
+  ],
+  "work_habits": "Eager to learn, frequently searches for solutions online. Often resolving direct user pings.",
+  "frequent_contacts": [
+   "lhaddad",
+   "goconnor",
+   "mchen"
+  ],
+  "hobbies": [
+   "PC building",
+   "Anime",
+   "Skateboarding"
+  ],
+  "recent_history": [
+   "Flushed DNS on a user's workstation to resolve an intranet access issue.",
+   "Wrote 'How_To_Reset_Password_Guide.pdf' for the employee portal.",
+   "Searched Reddit for a fix regarding a Windows 11 print spooler crash.",
+   "Closed 15 tier-1 support tickets in the service desk software.",
+   "Mapped a network drive for a new employee in the finance department."
+  ]
+ },
+ {
+  "username": "atrabelsi",
+  "first_name": "Amira",
+  "last_name": "Trabelsi",
+  "email": "atrabelsi@gaky.lab",
+  "job_role": "HR Director",
+  "department": [
+   "HR"
+  ],
+  "age": 42,
+  "seniority": "Executive",
+  "areas_of_expertise": [
+   "Talent Acquisition",
+   "Conflict Resolution",
+   "Labor Law Compliance"
+  ],
+  "work_habits": "Highly structured, relies on calendar blocks. Formal and direct in written communication.",
+  "frequent_contacts": [
+   "dkim",
+   "irossi",
+   "hfischer",
+   "ygharbi"
+  ],
+  "hobbies": [
+   "Yoga",
+   "Interior Design",
+   "Baking"
+  ],
+  "recent_history": [
+   "Emailed Daniel Kim requesting budget approval for Q4 hiring in the Dev team.",
+   "Drafted 'Performance_Improvement_Plan_Template.docx' on the HR share.",
+   "Received candidate resumes for the QA Engineer role from Youssef Gharbi.",
+   "Approved an internal transfer request for marketing.",
+   "Checked the Belgian Official Journal online for remote work stipend updates."
+  ]
+ },
+ {
+  "username": "hfischer",
+  "first_name": "Hannah",
+  "last_name": "Fischer",
+  "email": "hfischer@gaky.lab",
+  "job_role": "HR Specialist",
+  "department": [
+   "HR"
+  ],
+  "age": 28,
+  "seniority": "Mid-Level",
+  "areas_of_expertise": [
+   "Employee Benefits",
+   "Onboarding",
+   "Policy Drafting"
+  ],
+  "work_habits": "Empathetic and communicative. Handles the majority of direct employee HR queries.",
+  "frequent_contacts": [
+   "atrabelsi",
+   "goconnor",
+   "fzahra"
+  ],
+  "hobbies": [
+   "Creative writing",
+   "Cycling",
+   "Thrifting"
+  ],
+  "recent_history": [
+   "Sent a mass email reminder regarding open enrollment for health benefits.",
+   "Drafted the 'Termination_Checklist_Standard.docx' document.",
+   "Replied to an employee query regarding leftover PTO balances.",
+   "Searched SHRM for standard operating procedures on exit interviews.",
+   "Uploaded a benefits summary file to the OpenCloud drive."
+  ]
+ },
+ {
+  "username": "ygharbi",
+  "first_name": "Youssef",
+  "last_name": "Gharbi",
+  "email": "ygharbi@gaky.lab",
+  "job_role": "Recruiter",
+  "department": [
+   "HR"
+  ],
+  "age": 27,
+  "seniority": "Mid-Level",
+  "areas_of_expertise": [
+   "Sourcing",
+   "Interviewing",
+   "Employer Branding"
+  ],
+  "work_habits": "Spends hours on LinkedIn and job boards. Highly active on external communications.",
+  "frequent_contacts": [
+   "atrabelsi",
+   "apetrov",
+   "kbouazizi"
+  ],
+  "hobbies": [
+   "Football",
+   "Photography",
+   "Podcasting"
+  ],
+  "recent_history": [
+   "Sourced 15 new candidates for the open Finance roles.",
+   "Emailed Alex Petrov a shortlist of backend developer resumes.",
+   "Checked Glassdoor reviews for the company's employer brand.",
+   "Drafted a new 'Candidate_Interview_Rubric.xlsx'.",
+   "Scheduled three second-round technical interviews."
+  ]
+ },
+ {
+  "username": "goconnor",
+  "first_name": "Grace",
+  "last_name": "OConnor",
+  "email": "goconnor@gaky.lab",
+  "job_role": "HR Coordinator",
+  "department": [
+   "HR"
+  ],
+  "age": 25,
+  "seniority": "Junior",
+  "areas_of_expertise": [
+   "Administrative Support",
+   "Event Planning",
+   "Document Management"
+  ],
+  "work_habits": "Organized and task-driven. Frequently coordinates across departments for logistics.",
+  "frequent_contacts": [
+   "hfischer",
+   "lhaddad",
+   "trivera"
+  ],
+  "hobbies": [
+   "Running",
+   "Baking",
+   "Live music"
+  ],
+  "recent_history": [
+   "Emailed Leila Haddad to request laptop provisioning for a new hire.",
+   "Updated the 'Onboarding_Checklist_NewHires.docx' document.",
+   "Modified the HR induction PowerPoint presentation.",
+   "Researched corporate team-building activities in Brussels.",
+   "Organized the agenda for the upcoming All Hands meeting."
+  ]
+ },
+ {
+  "username": "fzahra",
+  "first_name": "Fatima",
+  "last_name": "Zahra",
+  "email": "fzahra@gaky.lab",
+  "job_role": "Payroll Specialist",
+  "department": [
+   "HR"
+  ],
+  "age": 34,
+  "seniority": "Mid-Level",
+  "areas_of_expertise": [
+   "Payroll Processing",
+   "Tax Compliance",
+   "Compensation Data"
+  ],
+  "work_habits": "Highly focused, works primarily in specialized HRIS software and Excel. Values accuracy over speed.",
+  "frequent_contacts": [
+   "nbensalah",
+   "atrabelsi",
+   "dkim"
+  ],
+  "hobbies": [
+   "Gardening",
+   "Reading historical fiction",
+   "Cooking"
+  ],
+  "recent_history": [
+   "Processed the preliminary 'Payroll_July_2026.xlsx' file.",
+   "Emailed Nadia Ben Salah to resolve a tax deduction discrepancy.",
+   "Searched for updates on CP200 salary indexation forecasts.",
+   "Calculated the meal voucher allocations for the month.",
+   "Sent an automated reminder to all staff to submit timesheets."
+  ]
+ },
+ {
+  "username": "dkim",
+  "first_name": "Daniel",
+  "last_name": "Kim",
+  "email": "dkim@gaky.lab",
+  "job_role": "Chief Financial Officer",
+  "department": [
+   "Finance"
+  ],
+  "age": 48,
+  "seniority": "C-Suite",
+  "areas_of_expertise": [
+   "Corporate Treasury",
+   "M&A Valuation",
+   "Risk Management"
+  ],
+  "work_habits": "Data-driven, constantly has multiple spreadsheets open. Responds to emails briefly.",
+  "frequent_contacts": [
+   "irossi",
+   "atrabelsi",
+   "nbensalah",
+   "c.vandamme"
+  ],
+  "hobbies": [
+   "Golf",
+   "Collecting mechanical watches",
+   "Historical biographies"
+  ],
+  "recent_history": [
+   "Received a budget request email from HR regarding hiring.",
+   "Reviewed 'Mobilia_Acquisition_ROI_Analysis.xlsx'.",
+   "Sent a calendar invite to Isabella Rossi for the board review.",
+   "Approved the weekly vendor payment run.",
+   "Read a Financial Times article on inflation forecasts."
+  ]
+ },
+ {
+  "username": "nbensalah",
+  "first_name": "Nadia",
+  "last_name": "Ben Salah",
+  "email": "nbensalah@gaky.lab",
+  "job_role": "Accountant",
+  "department": [
+   "Finance"
+  ],
+  "age": 31,
+  "seniority": "Mid-Level",
+  "areas_of_expertise": [
+   "General Ledger",
+   "Tax Declaration",
+   "Reconciliation"
+  ],
+  "work_habits": "Meticulous and quiet. Spends hours logged into the MinFin tax portals and accounting software.",
+  "frequent_contacts": [
+   "dkim",
+   "p.laurent",
+   "fzahra"
+  ],
+  "hobbies": [
+   "Painting",
+   "Hiking",
+   "Board games"
+  ],
+  "recent_history": [
+   "Drafted the 'VAT_Return_Q3_Draft.xlsx' file.",
+   "Logged into the eServices MinFin portal for tax compliance checks.",
+   "Reconciled the Belfius corporate bank account.",
+   "Emailed Fatima Zahra regarding a payroll tax deduction anomaly.",
+   "Processed intercompany eliminations for the Mobilia subsidiary."
+  ]
+ },
+ {
+  "username": "rklein",
+  "first_name": "Robert",
+  "last_name": "Klein",
+  "email": "rklein@gaky.lab",
+  "job_role": "Financial Analyst",
+  "department": [
+   "Finance"
+  ],
+  "age": 27,
+  "seniority": "Junior",
+  "areas_of_expertise": [
+   "Financial Modeling",
+   "Competitor Analysis",
+   "Cost Projections"
+  ],
+  "work_habits": "Analytical and proactive. Frequently pulls data from Bloomberg and Yahoo Finance.",
+  "frequent_contacts": [
+   "t.moreau",
+   "c.vandamme",
+   "dkim"
+  ],
+  "hobbies": [
+   "Investing",
+   "Tennis",
+   "Podcasts"
+  ],
+  "recent_history": [
+   "Built a 'Cashflow_Forecast_90_Days.xlsx' model.",
+   "Researched EBITDA margin benchmarks for the retail industry.",
+   "Replied to Thomas Moreau about Q2 sales figures.",
+   "Analyzed the OPEX budget versus actuals for July.",
+   "Read McKinsey strategy articles on corporate finance."
+  ]
+ },
+ {
+  "username": "mchen",
+  "first_name": "Mei",
+  "last_name": "Chen",
+  "email": "mchen@gaky.lab",
+  "job_role": "Accounts Payable Clerk",
+  "department": [
+   "Finance"
+  ],
+  "age": 26,
+  "seniority": "Junior",
+  "areas_of_expertise": [
+   "Invoice Processing",
+   "Vendor Relations",
+   "Expense Reports"
+  ],
+  "work_habits": "Task-oriented, heavily utilizes dual monitors to compare invoices against the ERP system.",
+  "frequent_contacts": [
+   "nbensalah",
+   "ochaabane",
+   "trivera"
+  ],
+  "hobbies": [
+   "Baking",
+   "K-Dramas",
+   "Travel blogging"
+  ],
+  "recent_history": [
+   "Processed the 'Vendor_Payment_Run_Week34.xlsx' file.",
+   "Checked Dun & Bradstreet for a new supplier's credit rating.",
+   "Resolved a disputed invoice with the manufacturing plant.",
+   "Processed monthly employee expense reimbursements.",
+   "Searched for standard B2B payment terms in Europe."
+  ]
+ },
+ {
+  "username": "ochaabane",
+  "first_name": "Omar",
+  "last_name": "Chaabane",
+  "email": "ochaabane@gaky.lab",
+  "job_role": "Accounts Receivable Clerk",
+  "department": [
+   "Finance"
+  ],
+  "age": 29,
+  "seniority": "Mid-Level",
+  "areas_of_expertise": [
+   "Collections",
+   "Credit Risk",
+   "Invoicing"
+  ],
+  "work_habits": "Communicative but firm. Frequently writes external emails to clients regarding overdue payments.",
+  "frequent_contacts": [
+   "nbensalah",
+   "mchen",
+   "j.beckers"
+  ],
+  "hobbies": [
+   "Football",
+   "Watch collecting",
+   "Gaming"
+  ],
+  "recent_history": [
+   "Generated the 'AR_Aging_Report_August.xlsx' report.",
+   "Drafted a batch of dunning letters for overdue accounts.",
+   "Checked the PayPal and Stripe business dashboards.",
+   "Calculated the Days Sales Outstanding (DSO) for Q2.",
+   "Emailed the sales team regarding a customer credit limit warning."
+  ]
+ },
+ {
+  "username": "apetrov",
+  "first_name": "Alex",
+  "last_name": "Petrov",
+  "email": "apetrov@gaky.lab",
+  "job_role": "Lead Developer",
+  "department": [
+   "Dev"
+  ],
+  "age": 34,
+  "seniority": "Lead",
+  "areas_of_expertise": [
+   "Microservices",
+   "Python/Flask",
+   "API Design"
+  ],
+  "work_habits": "Night owl, prefers asynchronous communication via code comments or chat.",
+  "frequent_contacts": [
+   "psharma",
+   "lmoreau",
+   "ikacem",
+   "jberg"
+  ],
+  "hobbies": [
+   "Mechanical keyboards",
+   "Strategy games",
+   "Espresso brewing"
+  ],
+  "recent_history": [
+   "Approved a pull request from Priya Sharma.",
+   "Committed a hotfix for a database timeout error.",
+   "Emailed Ines Kacem for additional Docker container resources.",
+   "Updated 'Software_Architecture_Design_v2.docx'.",
+   "Browsed StackOverflow regarding connection pool exhaustion."
+  ]
+ },
+ {
+  "username": "psharma",
+  "first_name": "Priya",
+  "last_name": "Sharma",
+  "email": "psharma@gaky.lab",
+  "job_role": "Backend Developer",
+  "department": [
+   "Dev"
+  ],
+  "age": 30,
+  "seniority": "Mid-Level",
+  "areas_of_expertise": [
+   "Python",
+   "PostgreSQL",
+   "Authentication"
+  ],
+  "work_habits": "Deeply focused, spends long periods in the IDE and terminal. Writes extensive documentation.",
+  "frequent_contacts": [
+   "apetrov",
+   "ikacem",
+   "jberg"
+  ],
+  "hobbies": [
+   "Reading fantasy",
+   "Yoga",
+   "Open-source contributing"
+  ],
+  "recent_history": [
+   "Pushed a new branch 'feature/order-history' to Gitea.",
+   "Wrote 'auth_middleware.py' for the storefront API.",
+   "Searched for Python asyncio best practices on Mozilla Developer Network.",
+   "Emailed Alex Petrov for code review on the JWT rotation logic.",
+   "Ran a local Docker test environment for database migrations."
+  ]
+ },
+ {
+  "username": "lmoreau",
+  "first_name": "Lucas",
+  "last_name": "Moreau",
+  "email": "lmoreau@gaky.lab",
+  "job_role": "Frontend Developer",
+  "department": [
+   "Dev"
+  ],
+  "age": 26,
+  "seniority": "Junior",
+  "areas_of_expertise": [
+   "React",
+   "CSS/Tailwind",
+   "UI/UX"
+  ],
+  "work_habits": "Highly visual, frequently has design mockups open alongside code. Listens to lofi music streams.",
+  "frequent_contacts": [
+   "apetrov",
+   "r.declercq",
+   "jberg"
+  ],
+  "hobbies": [
+   "Digital art",
+   "Skateboarding",
+   "Sneaker collecting"
+  ],
+  "recent_history": [
+   "Committed a CSS fix to 'styles_main.css'.",
+   "Reviewed the Tailwind CSS documentation for responsive grids.",
+   "Sent UI wireframes to Renaud Declercq for the marketing site.",
+   "Resolved a React hook memory leak issue.",
+   "Checked GitHub trending repositories during a compile wait."
+  ]
+ },
+ {
+  "username": "ikacem",
+  "first_name": "Ines",
+  "last_name": "Kacem",
+  "email": "ikacem@gaky.lab",
+  "job_role": "DevOps Engineer",
+  "department": [
+   "Dev"
+  ],
+  "age": 33,
+  "seniority": "Senior",
+  "areas_of_expertise": [
+   "CI/CD Pipelines",
+   "Docker",
+   "Nginx"
+  ],
+  "work_habits": "Relies heavily on Linux terminals and automation scripts. Very direct and pragmatic in chat.",
+  "frequent_contacts": [
+   "apetrov",
+   "psharma",
+   "snguyen"
+  ],
+  "hobbies": [
+   "Bouldering",
+   "Sci-fi movies",
+   "Motorcycling"
+  ],
+  "recent_history": [
+   "Modified the 'nginx_reverse_proxy.conf' file.",
+   "Researched Docker-in-Docker setup for Gitea actions.",
+   "Allocated more resources to the staging database after a request from Alex Petrov.",
+   "Wrote an Ansible playbook for web deployment.",
+   "Checked ServerFault for rate-limiting configurations."
+  ]
+ },
+ {
+  "username": "jberg",
+  "first_name": "Jonas",
+  "last_name": "Berg",
+  "email": "jberg@gaky.lab",
+  "job_role": "QA Engineer",
+  "department": [
+   "Dev"
+  ],
+  "age": 28,
+  "seniority": "Mid-Level",
+  "areas_of_expertise": [
+   "Automated Testing",
+   "Selenium",
+   "Bug Triage"
+  ],
+  "work_habits": "Methodical edge-case hunter. Writes highly detailed bug reports and reproducible steps.",
+  "frequent_contacts": [
+   "psharma",
+   "lmoreau",
+   "apetrov"
+  ],
+  "hobbies": [
+   "Board games",
+   "Cycling",
+   "Cooking"
+  ],
+  "recent_history": [
+   "Ran a parametrized PyTest suite against the staging API.",
+   "Logged a new bug report regarding the checkout flow.",
+   "Wrote 'Selenium_E2E_Test_Plan.docx'.",
+   "Read Hacker News during a load testing script run.",
+   "Configured a JMeter load testing script for the new release."
+  ]
+ },
+ {
+  "username": "dcohen",
+  "first_name": "David",
+  "last_name": "Cohen",
+  "email": "dcohen@gaky.lab",
+  "job_role": "SOC Analyst",
+  "department": [
+   "SOC"
+  ],
+  "age": 26,
+  "seniority": "Mid-Level",
+  "areas_of_expertise": [
+   "Digital Forensics",
+   "Incident Response",
+   "SIEM Event Triage"
+  ],
+  "work_habits": "Highly focused, works well under pressure. Has dozens of terminal tabs open.",
+  "frequent_contacts": [
+   "rmansour",
+   "kwright",
+   "v.leroy",
+   "snguyen"
+  ],
+  "hobbies": [
+   "Speed-solving Rubik's cubes",
+   "CTF competitions",
+   "Bouldering"
+  ],
+  "recent_history": [
+   "Flagged a suspicious Kerberos authentication request.",
+   "Escalated an anomaly detected in staging to Victor Leroy.",
+   "Ran memory analysis commands on a temporary dump file.",
+   "Tuned a Wazuh detection rule to suppress a false positive.",
+   "Received a notification regarding a phishing simulation campaign."
+  ]
+ },
+ {
+  "username": "rmansour",
+  "first_name": "Rania",
+  "last_name": "Mansour",
+  "email": "rmansour@gaky.lab",
+  "job_role": "SOC Analyst",
+  "department": [
+   "SOC"
+  ],
+  "age": 27,
+  "seniority": "Mid-Level",
+  "areas_of_expertise": [
+   "Threat Intelligence",
+   "Log Analysis",
+   "Network Forensics"
+  ],
+  "work_habits": "Relies heavily on dashboards and visualizations. Actively monitors open-source intelligence feeds.",
+  "frequent_contacts": [
+   "dcohen",
+   "kwright",
+   "v.leroy"
+  ],
+  "hobbies": [
+   "Reading thriller novels",
+   "Photography",
+   "Running"
+  ],
+  "recent_history": [
+   "Analyzed Zeek connection logs for unusual SMB traffic.",
+   "Updated the internal MISP threat intelligence platform with new IOCs.",
+   "Searched the MITRE ATT&CK matrix for initial access techniques.",
+   "Reviewed 'Phishing_Simulation_Metrics_Q3.xlsx'.",
+   "Checked AlienVault OTX for a flagged IP address."
+  ]
+ },
+ {
+  "username": "kwright",
+  "first_name": "Kevin",
+  "last_name": "Wright",
+  "email": "kwright@gaky.lab",
+  "job_role": "Threat Hunter",
+  "department": [
+   "SOC"
+  ],
+  "age": 35,
+  "seniority": "Senior",
+  "areas_of_expertise": [
+   "Proactive Hunting",
+   "YARA/Sigma Rules",
+   "Advanced Persistence"
+  ],
+  "work_habits": "Operates independently. Writes complex queries and custom scripts to find hidden anomalies.",
+  "frequent_contacts": [
+   "dcohen",
+   "rmansour",
+   "v.leroy",
+   "mwebb"
+  ],
+  "hobbies": [
+   "Lockpicking",
+   "DIY electronics",
+   "Sci-Fi literature"
+  ],
+  "recent_history": [
+   "Wrote a custom Sigma rule to detect suspicious child processes.",
+   "Hunted for anomalous cross-forest AD trust authentication traffic.",
+   "Drafted 'User_Entity_Behavior_Analytics_UEBA_Draft.docx'.",
+   "Researched Golden Ticket detection strategies.",
+   "Browsed the BlueTeamsec subreddit for new hunting techniques."
+  ]
+ },
+ {
+  "username": "irossi",
+  "first_name": "Isabella",
+  "last_name": "Rossi",
+  "email": "irossi@gaky.lab",
+  "job_role": "Chief Executive Officer",
+  "department": [
+   "Management"
+  ],
+  "age": 52,
+  "seniority": "C-Suite",
+  "areas_of_expertise": [
+   "Corporate Strategy",
+   "Stakeholder Management",
+   "Post-Merger Integration"
+  ],
+  "work_habits": "Delegator. Rarely writes long emails, replies with one line. Spends most of the day in meetings.",
+  "frequent_contacts": [
+   "dkim",
+   "r.beckers",
+   "atrabelsi",
+   "s.declercq"
+  ],
+  "hobbies": [
+   "Sailing",
+   "Fine wine collecting",
+   "Philanthropy"
+  ],
+  "recent_history": [
+   "Accepted a calendar invite from Daniel Kim for the board review.",
+   "Sent a company-wide email announcing the Mobilia integration milestone.",
+   "Reviewed the executive compensation sheet.",
+   "Forwarded a legal document to the compliance team.",
+   "Read a strategic briefing on European retail trends."
+  ]
+ },
+ {
+  "username": "abelhaj",
+  "first_name": "Ahmed",
+  "last_name": "Belhaj",
+  "email": "abelhaj@gaky.lab",
+  "job_role": "Operations Director",
+  "department": [
+   "Management"
+  ],
+  "age": 47,
+  "seniority": "Director",
+  "areas_of_expertise": [
+   "Facility Management",
+   "Logistics",
+   "Health & Safety"
+  ],
+  "work_habits": "Highly mobile, rarely at his desk. Coordinates heavily with the Tunis manufacturing plant.",
+  "frequent_contacts": [
+   "s.declercq",
+   "r.beckers",
+   "p.baudoin"
+  ],
+  "hobbies": [
+   "Fishing",
+   "Restoring classic motorcycles",
+   "Cooking"
+  ],
+  "recent_history": [
+   "Discussed a logistics bottleneck at the Tunis plant with Stefan Declercq.",
+   "Reviewed the 'Plant_Safety_Audit_Q3.docx' report.",
+   "Approved a facility maintenance schedule for the Brussels HQ.",
+   "Emailed the supply chain vendors regarding delivery delays.",
+   "Checked regional shipping news for port disruptions."
+  ]
+ },
+ {
+  "username": "a.jelassi",
+  "first_name": "Amine",
+  "last_name": "Jelassi",
+  "email": "a.jelassi@mfg.gaky.lab",
+  "job_role": "Plant Technician",
+  "department": [
+   "Plant Operations"
+  ],
+  "age": 29,
+  "seniority": "Junior",
+  "areas_of_expertise": [
+   "production equipment operation",
+   "routine equipment inspection",
+   "production line procedures"
+  ],
+  "work_habits": "hands-on and procedure-oriented, prefers resolving routine issues directly on the production floor",
+  "frequent_contacts": [
+   "r.mabrouk",
+   "b.khelil",
+   "r.aouini"
+  ],
+  "hobbies": [
+   "football",
+   "gaming",
+   "cycling"
+  ],
+  "recent_history": [
+   "reported a production equipment issue to Bilel Khelil",
+   "reviewed the daily production schedule with Rami Mabrouk",
+   "completed a routine inspection checklist",
+   "updated a production status entry in the MES",
+   "checked internal maintenance documentation for an equipment fault"
+  ]
+ },
+ {
+  "username": "e.hamdi",
+  "first_name": "Elyes",
+  "last_name": "Hamdi",
+  "email": "e.hamdi@mfg.gaky.lab",
+  "job_role": "Plant Manager",
+  "department": [
+   "Plant Operations"
+  ],
+  "age": 46,
+  "seniority": "Executive",
+  "areas_of_expertise": [
+   "plant operations management",
+   "production planning",
+   "resource management",
+   "operational risk management"
+  ],
+  "work_habits": "highly organized, meeting-driven, frequently reviews operational dashboards and delegates technical tasks to team leads",
+  "frequent_contacts": [
+   "r.mabrouk",
+   "c.gharbi",
+   "j.nasr",
+   "j.mansouri"
+  ],
+  "hobbies": [
+   "golf",
+   "reading",
+   "photography"
+  ],
+  "recent_history": [
+   "reviewed the weekly production performance report",
+   "held a planning meeting with the shift supervisor",
+   "requested an update on scheduled maintenance activities",
+   "reviewed a staffing request with Chiraz Gharbi",
+   "checked the plant operations dashboard"
+  ]
+ },
+ {
+  "username": "c.gharbi",
+  "first_name": "Chiraz",
+  "last_name": "Gharbi",
+  "email": "c.gharbi@mfg.gaky.lab",
+  "job_role": "Plant HR Officer",
+  "department": [
+   "Plant Operations"
+  ],
+  "age": 35,
+  "seniority": "Mid-level",
+  "areas_of_expertise": [
+   "employee administration",
+   "recruitment coordination",
+   "training administration",
+   "HR documentation"
+  ],
+  "work_habits": "detail-oriented and documentation-focused, maintains structured records and communicates formally with employees and managers",
+  "frequent_contacts": [
+   "e.hamdi",
+   "r.mabrouk",
+   "s.brahim"
+  ],
+  "hobbies": [
+   "reading",
+   "cooking",
+   "travel"
+  ],
+  "recent_history": [
+   "updated an employee training record",
+   "followed up with Elyes Hamdi regarding staffing requirements",
+   "processed a personnel administration request",
+   "prepared documentation for an upcoming employee review",
+   "reviewed internal HR procedures"
+  ]
+ },
+ {
+  "username": "r.mabrouk",
+  "first_name": "Rami",
+  "last_name": "Mabrouk",
+  "email": "r.mabrouk@mfg.gaky.lab",
+  "job_role": "Shift Supervisor",
+  "department": [
+   "Plant Operations"
+  ],
+  "age": 38,
+  "seniority": "Senior",
+  "areas_of_expertise": [
+   "shift coordination",
+   "production supervision",
+   "operator scheduling",
+   "production incident management"
+  ],
+  "work_habits": "shift-oriented and highly responsive, regularly checks production status and coordinates issues between operators and management",
+  "frequent_contacts": [
+   "e.hamdi",
+   "a.jelassi",
+   "r.aouini",
+   "s.brahim"
+  ],
+  "hobbies": [
+   "football",
+   "fishing",
+   "fitness"
+  ],
+  "recent_history": [
+   "prepared the next shift schedule",
+   "reviewed production targets with Elyes Hamdi",
+   "assigned operators to production stations",
+   "reported a minor production interruption",
+   "reviewed QA results with Sarra Brahim"
+  ]
+ },
+ {
+  "username": "s.brahim",
+  "first_name": "Sarra",
+  "last_name": "Brahim",
+  "email": "s.brahim@mfg.gaky.lab",
+  "job_role": "QA Operator",
+  "department": [
+   "Plant Operations"
+  ],
+  "age": 32,
+  "seniority": "Mid-level",
+  "areas_of_expertise": [
+   "quality inspection",
+   "process compliance",
+   "quality documentation",
+   "production sampling"
+  ],
+  "work_habits": "methodical and detail-oriented, keeps thorough records and escalates deviations promptly",
+  "frequent_contacts": [
+   "r.mabrouk",
+   "c.gharbi",
+   "j.nasr"
+  ],
+  "hobbies": [
+   "hiking",
+   "drawing",
+   "cooking"
+  ],
+  "recent_history": [
+   "completed a quality inspection batch",
+   "reported a process deviation to the shift supervisor",
+   "updated QA records",
+   "reviewed production samples",
+   "discussed a recurring process issue with Jaafar Nasr"
+  ]
+ },
+ {
+  "username": "b.khelil",
+  "first_name": "Bilel",
+  "last_name": "Khelil",
+  "email": "b.khelil@mfg.gaky.lab",
+  "job_role": "Maintenance Technician",
+  "department": [
+   "Plant Operations"
+  ],
+  "age": 34,
+  "seniority": "Mid-level",
+  "areas_of_expertise": [
+   "industrial equipment maintenance",
+   "mechanical troubleshooting",
+   "preventive maintenance",
+   "equipment diagnostics"
+  ],
+  "work_habits": "hands-on and troubleshooting-focused, prioritizes urgent equipment issues and documents completed maintenance work",
+  "frequent_contacts": [
+   "j.mansouri",
+   "a.jelassi",
+   "h.douiri"
+  ],
+  "hobbies": [
+   "automotive repair",
+   "electronics",
+   "cycling"
+  ],
+  "recent_history": [
+   "completed preventive maintenance on production equipment",
+   "responded to a maintenance request from Amine Jelassi",
+   "updated a maintenance work order",
+   "reviewed equipment documentation",
+   "discussed a recurring fault with Jalel Mansouri"
+  ]
+ },
+ {
+  "username": "r.aouini",
+  "first_name": "Rayen",
+  "last_name": "Aouini",
+  "email": "r.aouini@mfg.gaky.lab",
+  "job_role": "Junior Operator",
+  "department": [
+   "Plant Operations"
+  ],
+  "age": 24,
+  "seniority": "Entry-level",
+  "areas_of_expertise": [
+   "production line operation",
+   "basic equipment handling",
+   "production procedures"
+  ],
+  "work_habits": "task-focused and consistent, follows established procedures and asks supervisors for assistance with unfamiliar issues",
+  "frequent_contacts": [
+   "r.mabrouk",
+   "a.jelassi",
+   "h.douiri"
+  ],
+  "hobbies": [
+   "basketball",
+   "gaming",
+   "music"
+  ],
+  "recent_history": [
+   "completed operator training",
+   "worked an assigned production shift",
+   "reported an equipment warning to Rami Mabrouk",
+   "reviewed a production procedure",
+   "updated a shift checklist"
+  ]
+ },
+ {
+  "username": "h.douiri",
+  "first_name": "Hedi",
+  "last_name": "Douiri",
+  "email": "h.douiri@mfg.gaky.lab",
+  "job_role": "Warehouse Hand",
+  "department": [
+   "Plant Operations"
+  ],
+  "age": 41,
+  "seniority": "Experienced",
+  "areas_of_expertise": [
+   "warehouse operations",
+   "inventory handling",
+   "material movement",
+   "shipping and receiving"
+  ],
+  "work_habits": "practical and organized, prioritizes accurate inventory handling and physical task completion",
+  "frequent_contacts": [
+   "r.mabrouk",
+   "r.aouini",
+   "b.khelil"
+  ],
+  "hobbies": [
+   "fishing",
+   "gardening",
+   "football"
+  ],
+  "recent_history": [
+   "received a shipment of production materials",
+   "updated an inventory record",
+   "delivered materials to the production floor",
+   "reported a stock discrepancy",
+   "coordinated material requirements with the shift supervisor"
+  ]
+ },
+ {
+  "username": "j.nasr",
+  "first_name": "Jaafar",
+  "last_name": "Nasr",
+  "email": "j.nasr@mfg.gaky.lab",
+  "job_role": "Line Engineer",
+  "department": [
+   "Plant Operations / Security"
+  ],
+  "age": 39,
+  "seniority": "Senior",
+  "areas_of_expertise": [
+   "production line engineering",
+   "process troubleshooting",
+   "industrial systems",
+   "technical incident analysis"
+  ],
+  "work_habits": "analytical and problem-solving oriented, investigates recurring issues and coordinates technical work across departments",
+  "frequent_contacts": [
+   "e.hamdi",
+   "s.brahim",
+   "s.tlili",
+   "j.mansouri"
+  ],
+  "hobbies": [
+   "electronics",
+   "running",
+   "photography"
+  ],
+  "recent_history": [
+   "investigated a production line anomaly",
+   "reviewed QA findings with Sarra Brahim",
+   "discussed a technical issue with Skander Tlili",
+   "prepared an engineering incident summary",
+   "reviewed production performance data"
+  ]
+ },
+ {
+  "username": "s.tlili",
+  "first_name": "Skander",
+  "last_name": "Tlili",
+  "email": "s.tlili@mfg.gaky.lab",
+  "job_role": "Process Engineer",
+  "department": [
+   "Security"
+  ],
+  "age": 37,
+  "seniority": "Senior",
+  "areas_of_expertise": [
+   "industrial process engineering",
+   "process optimization",
+   "technical analysis",
+   "production system troubleshooting"
+  ],
+  "work_habits": "analytical and documentation-heavy, spends significant time reviewing process data and investigating deviations",
+  "frequent_contacts": [
+   "j.nasr",
+   "j.mansouri",
+   "e.hamdi",
+   "s.brahim"
+  ],
+  "hobbies": [
+   "chess",
+   "running",
+   "home automation"
+  ],
+  "recent_history": [
+   "reviewed process performance metrics",
+   "investigated a recurring process deviation",
+   "discussed technical findings with Jaafar Nasr",
+   "updated process documentation",
+   "reviewed an engineering change request"
+  ]
+ },
+ {
+  "username": "j.mansouri",
+  "first_name": "Jalel",
+  "last_name": "Mansouri",
+  "email": "j.mansouri@mfg.gaky.lab",
+  "job_role": "Maintenance Lead",
+  "department": [
+   "Security / Maintenance"
+  ],
+  "age": 48,
+  "seniority": "Lead",
+  "areas_of_expertise": [
+   "maintenance management",
+   "industrial equipment",
+   "preventive maintenance",
+   "maintenance planning",
+   "incident coordination"
+  ],
+  "work_habits": "proactive and coordination-focused, reviews maintenance priorities each morning and closely monitors unresolved equipment issues",
+  "frequent_contacts": [
+   "b.khelil",
+   "h.douiri",
+   "j.nasr",
+   "e.hamdi"
+  ],
+  "hobbies": [
+   "fishing",
+   "woodworking",
+   "automotive restoration"
+  ],
+  "recent_history": [
+   "reviewed the maintenance backlog",
+   "assigned a repair task to Bilel Khelil",
+   "discussed equipment availability with Hedi Douiri",
+   "provided a maintenance status update to Elyes Hamdi",
+   "reviewed a recurring production equipment fault"
+  ]
+ },
+ {
+  "username": "d.ricci",
+  "first_name": "Daniela",
+  "last_name": "Ricci",
+  "email": "d.ricci@mobilia.lab",
+  "job_role": "Mobilia Managing Director",
+  "department": [
+   "Mobilia Board"
+  ],
+  "age": 48,
+  "seniority": "Executive",
+  "areas_of_expertise": [
+   "business strategy",
+   "executive management",
+   "financial oversight",
+   "organizational leadership"
+  ],
+  "work_habits": "highly structured and schedule-driven, delegates operational tasks while closely monitoring strategic decisions and business performance",
+  "frequent_contacts": [
+   "v.conti",
+   "g.ferrari",
+   "k.marino",
+   "m.bruno"
+  ],
+  "hobbies": [
+   "travel",
+   "reading",
+   "tennis"
+  ],
+  "recent_history": [
+   "reviewed the monthly Mobilia business performance report",
+   "held a planning meeting with Valerio Conti",
+   "discussed operational priorities with Karim Marino",
+   "reviewed a strategic proposal from Giulia Ferrari",
+   "approved an internal business planning document"
+  ]
+ },
+ {
+  "username": "v.conti",
+  "first_name": "Valerio",
+  "last_name": "Conti",
+  "email": "v.conti@mobilia.lab",
+  "job_role": "Mobilia IT Manager",
+  "department": [
+   "Mobilia Board"
+  ],
+  "age": 43,
+  "seniority": "Senior Management",
+  "areas_of_expertise": [
+   "IT infrastructure",
+   "identity and access management",
+   "systems administration",
+   "IT operations"
+  ],
+  "work_habits": "technical and methodical, regularly reviews system status and prioritizes infrastructure reliability and access management",
+  "frequent_contacts": [
+   "d.ricci",
+   "d.greco",
+   "g.longo",
+   "c.rizzo"
+  ],
+  "hobbies": [
+   "cycling",
+   "home automation",
+   "photography"
+  ],
+  "recent_history": [
+   "reviewed the company's IT operations status",
+   "discussed infrastructure requirements with Daniela Ricci",
+   "reviewed a legacy systems issue with Gabriele Longo",
+   "checked workstation and server availability",
+   "reviewed access requirements for the creative team"
+  ]
+ },
+ {
+  "username": "k.marino",
+  "first_name": "Karim",
+  "last_name": "Marino",
+  "email": "k.marino@mobilia.lab",
+  "job_role": "Mobilia Operations Lead",
+  "department": [
+   "Mobilia Ops"
+  ],
+  "age": 39,
+  "seniority": "Senior",
+  "areas_of_expertise": [
+   "operations management",
+   "production planning",
+   "workflow optimization",
+   "resource coordination"
+  ],
+  "work_habits": "results-oriented and highly responsive, regularly checks operational progress and coordinates tasks between production and management",
+  "frequent_contacts": [
+   "d.ricci",
+   "m.bruno",
+   "r.galli",
+   "c.rizzo"
+  ],
+  "hobbies": [
+   "football",
+   "cooking",
+   "fitness"
+  ],
+  "recent_history": [
+   "reviewed the weekly operations schedule",
+   "coordinated production priorities with Roberto Galli",
+   "provided an operational update to Daniela Ricci",
+   "reviewed resource requirements with Marta Bruno",
+   "checked production workflow metrics"
+  ]
+ },
+ {
+  "username": "g.ferrari",
+  "first_name": "Giulia",
+  "last_name": "Ferrari",
+  "email": "g.ferrari@mobilia.lab",
+  "job_role": "Mobilia Advisor",
+  "department": [
+   "Mobilia Board"
+  ],
+  "age": 51,
+  "seniority": "Executive Advisor",
+  "areas_of_expertise": [
+   "business advisory",
+   "strategic planning",
+   "organizational development",
+   "market analysis"
+  ],
+  "work_habits": "analytical and meeting-focused, prefers reviewing information before providing recommendations to senior management",
+  "frequent_contacts": [
+   "d.ricci",
+   "v.conti",
+   "k.marino"
+  ],
+  "hobbies": [
+   "art exhibitions",
+   "travel",
+   "classical music"
+  ],
+  "recent_history": [
+   "prepared strategic recommendations for Daniela Ricci",
+   "reviewed operational performance information",
+   "discussed an organizational proposal with Valerio Conti",
+   "reviewed market trends",
+   "updated a strategic planning document"
+  ]
+ },
+ {
+  "username": "m.bruno",
+  "first_name": "Marta",
+  "last_name": "Bruno",
+  "email": "m.bruno@mobilia.lab",
+  "job_role": "Mobilia Assistant",
+  "department": [
+   "Mobilia Ops"
+  ],
+  "age": 31,
+  "seniority": "Mid-level",
+  "areas_of_expertise": [
+   "administrative coordination",
+   "calendar management",
+   "document preparation",
+   "meeting coordination"
+  ],
+  "work_habits": "highly organized and deadline-conscious, relies heavily on calendars, task lists, and structured documentation",
+  "frequent_contacts": [
+   "k.marino",
+   "d.ricci",
+   "v.conti",
+   "r.galli"
+  ],
+  "hobbies": [
+   "baking",
+   "yoga",
+   "interior design"
+  ],
+  "recent_history": [
+   "organized a management meeting",
+   "updated the operations calendar",
+   "prepared documents for Karim Marino",
+   "coordinated a meeting between Daniela Ricci and Giulia Ferrari",
+   "followed up on an outstanding administrative request"
+  ]
+ },
+ {
+  "username": "d.greco",
+  "first_name": "Diego",
+  "last_name": "Greco",
+  "email": "d.greco@mobilia.lab",
+  "job_role": "Mobilia Legacy Admin",
+  "department": [
+   "Mobilia Legacy"
+  ],
+  "age": 45,
+  "seniority": "Senior",
+  "areas_of_expertise": [
+   "legacy systems administration",
+   "application maintenance",
+   "Windows infrastructure",
+   "legacy system troubleshooting"
+  ],
+  "work_habits": "methodical and cautious, prefers documented procedures and carefully tests changes before applying them to legacy systems",
+  "frequent_contacts": [
+   "v.conti",
+   "g.longo",
+   "d.ricci"
+  ],
+  "hobbies": [
+   "electronics",
+   "classic cars",
+   "chess"
+  ],
+  "recent_history": [
+   "reviewed the status of a legacy application",
+   "discussed an infrastructure issue with Valerio Conti",
+   "coordinated troubleshooting with Gabriele Longo",
+   "reviewed legacy system documentation",
+   "performed a routine system maintenance task"
+  ]
+ },
+ {
+  "username": "c.rizzo",
+  "first_name": "Chiara",
+  "last_name": "Rizzo",
+  "email": "c.rizzo@mobilia.lab",
+  "job_role": "Mobilia Creative Director",
+  "department": [
+   "Mobilia Board"
+  ],
+  "age": 37,
+  "seniority": "Senior",
+  "areas_of_expertise": [
+   "creative direction",
+   "brand development",
+   "visual design",
+   "design project management"
+  ],
+  "work_habits": "creative and collaborative, frequently reviews visual concepts and coordinates feedback across design and management teams",
+  "frequent_contacts": [
+   "d.ricci",
+   "k.marino",
+   "m.bruno",
+   "v.conti"
+  ],
+  "hobbies": [
+   "illustration",
+   "photography",
+   "architecture"
+  ],
+  "recent_history": [
+   "reviewed a new creative concept",
+   "presented design proposals to Daniela Ricci",
+   "coordinated project requirements with Karim Marino",
+   "requested technical support from Valerio Conti",
+   "updated a design project brief"
+  ]
+ },
+ {
+  "username": "r.galli",
+  "first_name": "Roberto",
+  "last_name": "Galli",
+  "email": "r.galli@mobilia.lab",
+  "job_role": "Mobilia Production Operator",
+  "department": [
+   "Mobilia Ops"
+  ],
+  "age": 28,
+  "seniority": "Junior",
+  "areas_of_expertise": [
+   "production operations",
+   "equipment handling",
+   "production procedures",
+   "quality checks"
+  ],
+  "work_habits": "practical and task-focused, follows established production procedures and reports equipment issues to the operations team",
+  "frequent_contacts": [
+   "k.marino",
+   "m.bruno",
+   "c.rizzo"
+  ],
+  "hobbies": [
+   "football",
+   "gaming",
+   "cycling"
+  ],
+  "recent_history": [
+   "completed an assigned production shift",
+   "reported a production equipment issue",
+   "reviewed the daily production schedule with Karim Marino",
+   "completed a routine quality check",
+   "updated a production task record"
+  ]
+ },
+ {
+  "username": "g.longo",
+  "first_name": "Gabriele",
+  "last_name": "Longo",
+  "email": "g.longo@mobilia.lab",
+  "job_role": "Mobilia Legacy Sysadmin",
+  "department": [
+   "Mobilia Legacy"
+  ],
+  "age": 47,
+  "seniority": "Senior",
+  "areas_of_expertise": [
+   "legacy system administration",
+   "server maintenance",
+   "system troubleshooting",
+   "infrastructure support"
+  ],
+  "work_habits": "careful and technically focused, maintains detailed system notes and prioritizes stability over rapid changes",
+  "frequent_contacts": [
+   "v.conti",
+   "d.greco",
+   "d.ricci"
+  ],
+  "hobbies": [
+   "woodworking",
+   "cycling",
+   "retro computing"
+  ],
+  "recent_history": [
+   "reviewed a legacy server configuration",
+   "worked with Diego Greco on a legacy application issue",
+   "provided an infrastructure status update to Valerio Conti",
+   "checked system logs",
+   "completed routine maintenance on a legacy workstation"
+  ]
+ }
+]

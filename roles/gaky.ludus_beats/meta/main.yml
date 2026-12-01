@@ -1,0 +1,28 @@
+---
+galaxy_info:
+  role_name: ludus_beats
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    OS-aware Elastic Beats agent role. Windows: Sysmon + Winlogbeat. Linux:
+    Filebeat + Auditbeat, optional Packetbeat (web/DNS/mail traffic) and extra
+    app-log inputs (BIND query.log, apache, mail). All ship to Logstash:5044 on
+    the ELK box - no per-agent credentials.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+    - name: Windows
+      versions:
+        - all
+  galaxy_tags:
+    - beats
+    - winlogbeat
+    - filebeat
+    - auditbeat
+    - packetbeat
+    - sysmon
+    - ludus
+dependencies: []

@@ -1,0 +1,98 @@
+---
+- name: Install BIND9 and DNS tools
+  ansible.builtin.apt:
+    name:
+      - bind9
+      - bind9-utils
+      - dnsutils
+    state: present
+    update_cache: true
+
+- name: Ensure zones and log directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: bind
+    group: bind
+    mode: "0755"
+  loop:
+    - /etc/bind/zones
+    - /var/log/named
+
+- name: Deploy main named.conf (drops the global default-zones include for views)
+  ansible.builtin.template:
+    src: named.conf.j2
+    dest: /etc/bind/named.conf
+    owner: root
+    group: bind
+    mode: "0644"
+  notify: restart bind9
+
+- name: Deploy named.conf.options (logging + global options)
+  ansible.builtin.template:
+    src: named.conf.options.j2
+    dest: /etc/bind/named.conf.options
+    owner: root
+    group: bind
+    mode: "0644"
+  notify: restart bind9
+
+- name: Deploy named.conf.local (split-horizon views)
+  ansible.builtin.template:
+    src: named.conf.local.j2
+    dest: /etc/bind/named.conf.local
+    owner: root
+    group: bind
+    mode: "0644"
+  notify: restart bind9
+
+- name: Deploy the public zone ({{ gaky_public_domain }})
+  ansible.builtin.template:
+    src: db.public.j2
+    dest: "/etc/bind/zones/db.{{ gaky_public_domain }}"
+    owner: bind
+    group: bind
+    mode: "0644"
+  notify: restart bind9
+
+- name: Deploy the internal SOC zone ({{ gaky_soc_domain }})
+  ansible.builtin.template:
+    src: db.soc.j2
+    dest: "/etc/bind/zones/db.{{ gaky_soc_domain }}"
+    owner: bind
+    group: bind
+    mode: "0644"
+  notify: restart bind9
+
+- name: Validate the full BIND configuration
+  ansible.builtin.command: named-checkconf
+  changed_when: false
+
+- name: Validate the public zone file
+  ansible.builtin.command: "named-checkzone {{ gaky_public_domain }} /etc/bind/zones/db.{{ gaky_public_domain }}"
+  changed_when: false
+
+- name: Validate the SOC zone file
+  ansible.builtin.command: "named-checkzone {{ gaky_soc_domain }} /etc/bind/zones/db.{{ gaky_soc_domain }}"
+  changed_when: false
+
+- name: Enable and start BIND9
+  ansible.builtin.service:
+    name: named
+    state: started
+    enabled: true
+
+- name: Set the Belgian keyboard layout
+  ansible.builtin.copy:
+    dest: /etc/default/keyboard
+    content: |
+      XKBMODEL="pc105"
+      XKBLAYOUT="be"
+      XKBVARIANT=""
+      XKBOPTIONS=""
+    mode: "0644"
+
+- name: Apply the keyboard layout (best-effort)
+  ansible.builtin.shell: "setupcon --force 2>/dev/null || true; command -v localectl >/dev/null 2>&1 && localectl set-x11-keymap be 2>/dev/null || true"
+  changed_when: false
+  failed_when: false

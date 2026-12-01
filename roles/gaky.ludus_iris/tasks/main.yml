@@ -1,0 +1,168 @@
+---
+# ---- docker-ce (official repo; the debian-12 template's distro docker is too old and lacks
+#      apparmor userspace, which buildkit needs to build the IRIS image) ----
+- name: Remove distro Docker packages that conflict with docker-ce
+  ansible.builtin.apt:
+    name: [docker.io, docker-doc, docker-compose, podman-docker, containerd, runc]
+    state: absent
+  failed_when: false
+
+- name: Install prerequisites (git, apparmor, gnupg, curl, ca-certificates)
+  ansible.builtin.apt:
+    name: [git, apparmor, gnupg, curl, ca-certificates]
+    state: present
+    update_cache: true
+
+- name: Ensure the apt keyrings directory exists
+  ansible.builtin.file: { path: /etc/apt/keyrings, state: directory, mode: "0755" }
+
+- name: Add Docker's official GPG key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/debian/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+
+- name: Detect the dpkg architecture
+  ansible.builtin.command: dpkg --print-architecture
+  register: iris_dpkg_arch
+  changed_when: false
+
+- name: Add the Docker apt repository
+  ansible.builtin.apt_repository:
+    repo: "deb [arch={{ iris_dpkg_arch.stdout }} signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian {{ ansible_distribution_release }} stable"
+    filename: docker
+    state: present
+
+- name: Install docker-ce + compose plugin
+  ansible.builtin.apt:
+    name: [docker-ce, docker-ce-cli, containerd.io, docker-buildx-plugin, docker-compose-plugin]
+    state: present
+    update_cache: true
+
+- name: Ensure Docker is running/enabled (loads apparmor so buildkit can build)
+  ansible.builtin.systemd: { name: docker, state: restarted, enabled: true }
+
+# ---- DFIR-IRIS ----
+- name: Clone DFIR-IRIS
+  ansible.builtin.git:
+    repo: "{{ iris_repo }}"
+    dest: "{{ iris_dir }}"
+    version: "{{ iris_version }}"
+    force: false
+  register: iris_clone
+  failed_when: false
+
+- name: Fall back to the default branch if the pinned tag is unavailable
+  ansible.builtin.git:
+    repo: "{{ iris_repo }}"
+    dest: "{{ iris_dir }}"
+    version: master
+    force: false
+  when: iris_clone is failed
+
+- name: Create .env from the shipped model (first run only)
+  ansible.builtin.copy:
+    src: "{{ iris_dir }}/.env.model"
+    dest: "{{ iris_dir }}/.env"
+    remote_src: true
+    force: false
+
+- name: Set the IRIS admin password in .env
+  ansible.builtin.lineinfile:
+    path: "{{ iris_dir }}/.env"
+    regexp: '^#?\s*IRIS_ADM_PASSWORD='
+    line: "IRIS_ADM_PASSWORD={{ iris_admin_password }}"
+
+- name: Build + start the IRIS stack (first build is long — ~10-20 min)
+  ansible.builtin.command: docker compose up -d --build
+  args:
+    chdir: "{{ iris_dir }}"
+  register: iris_up
+  changed_when: true
+  async: 2400
+  poll: 30
+
+- name: Show IRIS container status
+  ansible.builtin.command: docker compose ps
+  args: { chdir: "{{ iris_dir }}" }
+  register: iris_ps
+  changed_when: false
+
+- name: IRIS deployment summary
+  ansible.builtin.debug:
+    msg: "DFIR-IRIS up on https://{{ ansible_host | default(inventory_hostname) }} (login {{ iris_admin_user }} / {{ iris_admin_password }}). Containers: {{ iris_ps.stdout_lines | length }}"
+
+# ---------------------------------------------------------------------------------------
+# ELK -> IRIS auto-ticketing poller (license-free). The webhook connector needs Gold+; this
+# reads the ELK security-alerts index and creates IRIS alerts over REST instead. Fetches the
+# admin API key straight from the IRIS DB so no manual key copy is needed on redeploy.
+# ---------------------------------------------------------------------------------------
+- name: IRIS poller — install python3
+  ansible.builtin.apt:
+    name: [python3]
+    state: present
+  when: iris_enable_poller | bool
+
+- name: IRIS poller — wait for the admin API key to exist in the DB (retry while IRIS finishes init)
+  ansible.builtin.command: >-
+    docker exec {{ iris_poller_db_container }} psql -U postgres -d {{ iris_poller_db_name }}
+    -tAc "SELECT api_key FROM \"user\" WHERE id=1;"
+  register: iris_apikey
+  changed_when: false
+  failed_when: false
+  retries: 30
+  delay: 10
+  until: iris_apikey.stdout is defined and (iris_apikey.stdout | trim | length) > 20
+  when: iris_enable_poller | bool
+
+- name: IRIS poller — stash the API key
+  ansible.builtin.set_fact:
+    iris_poller_api_key: "{{ iris_apikey.stdout | trim }}"
+  when: iris_enable_poller | bool and iris_apikey.stdout is defined and (iris_apikey.stdout | trim | length) > 20
+  no_log: true
+
+- name: IRIS poller — create dirs
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0750"
+  loop:
+    - /opt/iris-poller
+    - /etc/iris-poller
+    - /var/lib/iris-poller
+  when: iris_enable_poller | bool and iris_poller_api_key is defined
+
+- name: IRIS poller — install the poller script
+  ansible.builtin.copy:
+    src: iris-alert-poller.py
+    dest: /opt/iris-poller/iris-alert-poller.py
+    mode: "0755"
+  when: iris_enable_poller | bool and iris_poller_api_key is defined
+
+- name: IRIS poller — render env (contains the API key)
+  ansible.builtin.template:
+    src: iris-poller.env.j2
+    dest: /etc/iris-poller/poller.env
+    mode: "0600"
+  when: iris_enable_poller | bool and iris_poller_api_key is defined
+  no_log: true
+
+- name: IRIS poller — install the systemd unit
+  ansible.builtin.template:
+    src: iris-alert-poller.service.j2
+    dest: /etc/systemd/system/iris-alert-poller.service
+    mode: "0644"
+  when: iris_enable_poller | bool and iris_poller_api_key is defined
+
+- name: IRIS poller — enable + (re)start
+  ansible.builtin.systemd:
+    name: iris-alert-poller
+    state: restarted
+    enabled: true
+    daemon_reload: true
+  when: iris_enable_poller | bool and iris_poller_api_key is defined
+
+- name: IRIS poller — warn if the API key could not be read
+  ansible.builtin.debug:
+    msg: "WARN: IRIS admin api_key not found in {{ iris_poller_db_container }} — poller NOT installed. Check IRIS DB init, then re-run."
+  when: iris_enable_poller | bool and iris_poller_api_key is not defined

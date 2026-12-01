@@ -1,0 +1,31 @@
+# Lab override for the debian-12 Ludus template (no apparmor userspace) — merged
+# automatically by docker compose. Runs every container apparmor=unconfined, and adds the
+# range-IP CORS origin to the API so the UI works when reached by IP.
+services:
+  ghosts-postgres:
+    security_opt: [apparmor=unconfined]
+    restart: unless-stopped
+  ghosts-frontend:
+    security_opt: [apparmor=unconfined]
+    restart: unless-stopped
+  ghosts-api:
+    security_opt: [apparmor=unconfined]
+    restart: unless-stopped
+    # ASP.NET binds Section__Key env vars into IConfiguration, overriding appsettings.json.
+    environment:
+      # Faster background flush so pushed timelines/notifications deliver sooner (default 10).
+      ApplicationSettings__QueueSyncDelayInSeconds: "{{ ghosts_queue_sync_delay_seconds }}"
+      ApplicationSettings__NotificationsQueueSyncDelayInSeconds: "{{ ghosts_queue_sync_delay_seconds }}"
+{% if ghosts_extra_cors_origin %}
+      # CorsPolicy__Origins__N -> CorsPolicy:Origins[N]; add the box-IP origin for IP access.
+      CorsPolicy__Origins__0: "{{ ghosts_extra_cors_origin }}"
+      CorsPolicy__Origins__1: "http://localhost:{{ ghosts_ui_port }}"
+{% endif %}
+  ghosts-n8n:
+    security_opt: [apparmor=unconfined]
+    restart: unless-stopped
+  ghosts-n8n-provisioner:
+    security_opt: [apparmor=unconfined]
+  ghosts-grafana:
+    security_opt: [apparmor=unconfined]
+    restart: unless-stopped

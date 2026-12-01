@@ -1,0 +1,69 @@
+---
+- name: Require a server name
+  ansible.builtin.assert:
+    that: proxy_server_name | length > 0
+    fail_msg: "gaky.ludus_proxy needs proxy_server_name (e.g. 'kibana.soc.gaky.eu')."
+
+- name: Install nginx + openssl
+  ansible.builtin.apt:
+    name: [nginx, openssl]
+    state: present
+    update_cache: true
+
+- name: Create the cert directory
+  ansible.builtin.file:
+    path: "{{ proxy_cert_dir }}"
+    state: directory
+    mode: "0755"
+
+# Self-signed cert covering every name this vhost answers for (SAN = all server names).
+- name: Generate a self-signed cert for the proxied name(s)
+  ansible.builtin.command:
+    cmd: >-
+      openssl req -x509 -newkey rsa:2048 -nodes -days {{ proxy_cert_days }}
+      -keyout {{ proxy_cert_dir }}/proxy.key -out {{ proxy_cert_dir }}/proxy.crt
+      -subj "/CN={{ proxy_server_name.split() | first }}"
+      -addext "subjectAltName={{ proxy_server_name.split() | map('regex_replace', '^(.*)$', 'DNS:\\1') | join(',') }}"
+    creates: "{{ proxy_cert_dir }}/proxy.crt"
+
+# WebSocket upgrade map (needed once, in the http{} context).
+- name: Drop the websocket connection-upgrade map
+  ansible.builtin.copy:
+    dest: /etc/nginx/conf.d/websocket-upgrade.conf
+    mode: "0644"
+    content: |
+      map $http_upgrade $connection_upgrade {
+          default upgrade;
+          ''      close;
+      }
+
+- name: Remove the default nginx site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+
+- name: Deploy the reverse-proxy vhost
+  ansible.builtin.template:
+    src: nginx-site.conf.j2
+    dest: /etc/nginx/sites-available/gaky-proxy.conf
+    mode: "0644"
+
+- name: Enable the vhost
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/gaky-proxy.conf
+    dest: /etc/nginx/sites-enabled/gaky-proxy.conf
+    state: link
+
+- name: Validate the nginx config
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Enable + restart nginx
+  ansible.builtin.systemd:
+    name: nginx
+    state: restarted
+    enabled: true
+
+- name: Show the clean URL
+  ansible.builtin.debug:
+    msg: "Reverse proxy up: https://{{ proxy_server_name.split() | first }}  ->  {{ proxy_backend }}"

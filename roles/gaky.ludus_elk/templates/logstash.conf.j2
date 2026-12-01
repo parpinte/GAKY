@@ -1,0 +1,75 @@
+# GAKY: route Beats into their standard per-beat indices (winlogbeat-*, filebeat-*, ...)
+# so Elastic's prebuilt detection rules (which query winlogbeat-*/filebeat-*/etc.) match
+# WITHOUT editing the rules (prebuilt rules are immutable on this stack version).
+# Non-beat events (the tcp:50000 dev input) fall back to logstash-*.
+input {
+  beats {
+    port => 5044
+  }
+  tcp {
+    port => 50000
+  }
+}
+
+filter {
+  # Stamp event.ingested if absent. Custom datasets (windows.defender/rdp/taskscheduler/
+  # directory_service/dns_server, network.bind_query, system.mail, system.fileserver,
+  # web.gaky_access, ...) have NO integration ingest pipeline to set it, so prebuilt detection
+  # rules that use event.ingested as their timestamp override warn ("indices missing the
+  # timestamp override field event.ingested") and stay yellow. Setting it here clears that.
+  # Integration-backed datasets (system.*, windows.sysmon/powershell) still get their own value
+  # from their ES ingest pipeline, which runs later and overrides this - so this is harmless there.
+  if ![event][ingested] {
+    ruby {
+      code => "event.set('[event][ingested]', Time.now.utc.strftime('%Y-%m-%dT%H:%M:%S.%LZ'))"
+    }
+  }
+}
+
+# data_stream => "false" is REQUIRED: Logstash 8.x's elasticsearch output defaults to
+# data_stream=auto and, seeing beats/ECS events, silently ignores `index =>` and dumps
+# everything into the data stream "logs-generic-default" - where no detection rule looks.
+# Forcing it off makes `index =>` take effect so events land in winlogbeat-*/filebeat-*.
+#
+# ECS normalization (Security/Sysmon/PowerShell -> event.category/type, process.*, etc.) is
+# NOT done here. It is applied automatically by Elasticsearch: `winlogbeat setup` (run by
+# gaky.winlogbeat) installs the ingest pipelines AND writes the winlogbeat-* index template
+# with index.default_pipeline set to the routing pipeline, so every doc ES creates in
+# winlogbeat-* runs through it. We deliberately do NOT hard-code `pipeline =>` here: if the
+# pipeline were ever missing, an explicit reference would DROP the events, whereas relying on
+# the template's default_pipeline degrades to raw-but-stored data instead of data loss.
+output {
+  # Standalone Elastic Agent (gaky.elastic_agent) tags every event with data_stream.*
+  # (type=logs, dataset=windows.security|windows.powershell_operational|system.auth|...,
+  # namespace=default). Write these as REAL data streams so they land in logs-<dataset>-<ns>
+  # (e.g. logs-windows.powershell_operational-default). This is the native Elastic Agent index
+  # model: the built-in `logs-*-*` data-stream template CREATES the data stream (no plain-index
+  # conflict), and the names match the index patterns hard-coded in Elastic's IMMUTABLE prebuilt
+  # detection rules (logs-windows.*, logs-system.*, ...), so the rules work with ZERO edits.
+  # data_stream_auto_routing derives type/dataset/namespace from the event's [data_stream] fields.
+  if [data_stream][dataset] {
+    elasticsearch {
+      hosts => "elasticsearch:9200"
+      user => "logstash_internal"
+      password => "${LOGSTASH_INTERNAL_PASSWORD}"
+      data_stream => "true"
+      data_stream_auto_routing => "true"
+    }
+  } else if [@metadata][beat] {
+    elasticsearch {
+      hosts => "elasticsearch:9200"
+      user => "logstash_internal"
+      password => "${LOGSTASH_INTERNAL_PASSWORD}"
+      data_stream => "false"
+      index => "%{[@metadata][beat]}-%{[@metadata][version]}-%{+yyyy.MM.dd}"
+    }
+  } else {
+    elasticsearch {
+      hosts => "elasticsearch:9200"
+      user => "logstash_internal"
+      password => "${LOGSTASH_INTERNAL_PASSWORD}"
+      data_stream => "false"
+      index => "logstash-%{+yyyy.MM.dd}"
+    }
+  }
+}

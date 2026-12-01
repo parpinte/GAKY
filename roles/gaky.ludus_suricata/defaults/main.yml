@@ -1,0 +1,26 @@
+---
+# =====================================================================================
+# gaky.ludus_suricata  —  Suricata IDS on the SOC box (VLAN 40).
+# Sniffs a monitor interface (AF-PACKET, promiscuous) that is fed by a Proxmox host-side
+# port mirror of the VLANs you want to watch. Loads ET Open rules, writes eve.json, and
+# the box also ships eve.json to ELK via gaky.filebeat (log_profile: nids).
+# EveBox gives a local web UI to view alerts/flows on the box itself.
+# =====================================================================================
+
+# Networks Suricata treats as "internal". The whole range is 10.12.0.0/16.
+suricata_home_net: "[10.12.0.0/16]"
+suricata_external_net: "any"
+
+# Interface Suricata sniffs. Empty = auto-detect the box's primary NIC (which also receives
+# the host-side mirror). Set explicitly if you attach a dedicated monitor NIC.
+suricata_monitor_interface: ""
+
+# Pull the ET Open ruleset with suricata-update on deploy.
+suricata_update_rules: true
+
+# EveBox — lightweight web UI on the box to browse Suricata alerts (reads eve.json).
+suricata_install_evebox: true
+suricata_evebox_port: 5636
+# Recent EveBox enables login by default (random admin password printed to the log once).
+# Lab default: run it open (--no-auth) so it works straight after deploy. Set true to require login.
+suricata_evebox_auth: false

@@ -1,0 +1,5 @@
+---
+# The DMZ BIND9 server the attacker should use for name resolution.
+gaky_attacker_dns: "10.12.20.14"
+# Default search domain (so `nslookup www` etc. works) and what we verify against.
+gaky_attacker_search: "gaky.eu"

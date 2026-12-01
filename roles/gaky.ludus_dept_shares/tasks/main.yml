@@ -1,0 +1,112 @@
+---
+# gaky.ludus_dept_shares — create the department SMB shares + H: logon mapping + auditing on a DC.
+# Domain-parameterized: FQDN / NetBIOS / DN are read at runtime from Get-ADDomain so the role runs
+# unchanged on every DC; only the per-DC `dept_shares` list differs. All steps are idempotent.
+
+- name: Discover this DC's domain (FQDN / NetBIOS / DN)
+  ansible.windows.win_shell: >-
+    $d = Get-ADDomain;
+    @{ fqdn = $d.DNSRoot; netbios = $d.NetBIOSName; dn = $d.DistinguishedName } | ConvertTo-Json -Compress
+  register: dept_shares_domain_raw
+  changed_when: false
+  when: gaky_create_dept_shares | bool
+
+- name: Set domain facts
+  ansible.builtin.set_fact:
+    dept_shares_fqdn: "{{ (dept_shares_domain_raw.stdout | from_json).fqdn }}"
+    dept_shares_netbios: "{{ (dept_shares_domain_raw.stdout | from_json).netbios }}"
+    dept_shares_dn: "{{ (dept_shares_domain_raw.stdout | from_json).dn }}"
+  when: gaky_create_dept_shares | bool
+
+# One SMB share per department: folder + share + AGDLP NTFS (broken inheritance -> cross-dept
+# access denied) + audit SACL + a bait file. Uses [Type]::new() for the ACL rules (New-Object
+# mis-parses inside a multi-line array). BUILTIN\Administrators is granted so provisioning never
+# locks itself out. Bait files are only written if absent (re-runs don't clobber attacker artifacts).
+- name: Create department file shares (folders + AGDLP NTFS + audit SACL + bait files)
+  ansible.windows.win_shell: |
+    $ErrorActionPreference = 'Stop'
+    $root  = '{{ dept_shares_root }}'
+    $nb    = '{{ dept_shares_netbios }}'
+    $depts = @{
+    {% for s in dept_shares %}
+      '{{ s.name }}' = "$nb\{{ s.group }}"
+    {% endfor %}
+    }
+    New-Item -ItemType Directory -Path $root -Force | Out-Null
+    foreach ($d in $depts.Keys) {
+      $path = Join-Path $root $d
+      $grp  = $depts[$d]
+      New-Item -ItemType Directory -Path $path -Force | Out-Null
+      if (-not (Get-SmbShare -Name $d -ErrorAction SilentlyContinue)) {
+        New-SmbShare -Name $d -Path $path -FullAccess 'Authenticated Users' | Out-Null
+      }
+      # NTFS: break inheritance, allow only dept group + admins + SYSTEM + Domain Admins
+      $acl = Get-Acl $path
+      $acl.SetAccessRuleProtection($true, $false)
+      $acl.Access | ForEach-Object { [void]$acl.RemoveAccessRule($_) }
+      $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new('SYSTEM','FullControl','ContainerInherit,ObjectInherit','None','Allow'))
+      $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new('BUILTIN\Administrators','FullControl','ContainerInherit,ObjectInherit','None','Allow'))
+      $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new("$nb\Domain Admins",'FullControl','ContainerInherit,ObjectInherit','None','Allow'))
+      $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new($grp,'Modify','ContainerInherit,ObjectInherit','None','Allow'))
+      Set-Acl -Path $path -AclObject $acl
+      # Audit SACL: log success+failure access by anyone
+      $sacl = Get-Acl -Path $path -Audit
+      $sacl.AddAuditRule([System.Security.AccessControl.FileSystemAuditRule]::new('Everyone','ReadData,WriteData,Delete,ChangePermissions','ContainerInherit,ObjectInherit','None','Success,Failure'))
+      Set-Acl -Path $path -AclObject $sacl
+      # bait files (only if absent)
+      switch ($d) {
+        'HR'         { $f = Join-Path $path 'payroll_2026.csv';  if (-not (Test-Path $f)) { "Name,Salary,SSN`r`nAmira Trabelsi,110000,94-05-25`r`nHannah Fischer,48000,90-03-11" | Out-File $f -Encoding utf8 } }
+        'Finance'    { $f = Join-Path $path 'Q3_financials.txt'; if (-not (Test-Path $f)) { "GAKY Furnishings - Q3 2026 Financial Results - CONFIDENTIAL" | Out-File $f -Encoding utf8 } }
+        'IT'         { $f = Join-Path $path 'infra_notes.txt';   if (-not (Test-Path $f)) { "MySQL gaky/gakypass`r`nweb admin/Password123!" | Out-File $f -Encoding utf8 } }
+        'Dev'        { $f = Join-Path $path 'dev_notes.txt';     if (-not (Test-Path $f)) { "TODO: rotate the gaky_access API token before release" | Out-File $f -Encoding utf8 } }
+        default      { $f = Join-Path $path 'README.txt';        if (-not (Test-Path $f)) { "Internal $d department files - GAKY Furnishings." | Out-File $f -Encoding utf8 } }
+      }
+    }
+  when: gaky_create_dept_shares | bool
+  changed_when: false
+
+- name: Enable Object Access auditing on the DC (File Share + File System)
+  ansible.windows.win_shell: |
+    auditpol /set /subcategory:"File Share" /success:enable /failure:enable | Out-Null
+    auditpol /set /subcategory:"File System" /success:enable /failure:enable | Out-Null
+    auditpol /set /subcategory:"Detailed File Share" /success:enable | Out-Null
+  when: gaky_create_dept_shares | bool
+  changed_when: false
+
+- name: Ensure the NETLOGON scripts directory exists
+  ansible.windows.win_file:
+    path: 'C:\Windows\SYSVOL\sysvol\{{ dept_shares_fqdn }}\scripts'
+    state: directory
+  when: gaky_create_dept_shares | bool
+
+# Group-aware logon script -> maps H: to the caller's department share (%LOGONSERVER% = the DC).
+- name: Deploy the department drive-map logon script to NETLOGON
+  ansible.windows.win_copy:
+    dest: 'C:\Windows\SYSVOL\sysvol\{{ dept_shares_fqdn }}\scripts\map-dept-drive.cmd'
+    content: |
+      @echo off
+      {% for s in dept_shares %}
+      whoami /groups | findstr /i /c:"\{{ s.group }} " >nul && (net use H: %LOGONSERVER%\{{ s.name }} /persistent:no & goto :done)
+      {% endfor %}
+      :done
+  when: gaky_create_dept_shares | bool
+
+# Assign the logon script to every member of a dept group (recursive). Driven by group membership
+# (not an OU) so it works regardless of where badsectorlabs placed the users.
+- name: Assign the drive-map logon script to all department-group members
+  ansible.windows.win_shell: |
+    $ErrorActionPreference = 'Continue'
+    $groups = @(
+    {% for s in dept_shares %}
+      '{{ s.group }}'{{ "," if not loop.last else "" }}
+    {% endfor %}
+    )
+    foreach ($g in $groups) {
+      try {
+        Get-ADGroupMember -Identity $g -Recursive -ErrorAction Stop |
+          Where-Object { $_.objectClass -eq 'user' } |
+          ForEach-Object { Set-ADUser -Identity $_.SamAccountName -ScriptPath 'map-dept-drive.cmd' }
+      } catch { Write-Output "skip group $g : $($_.Exception.Message)" }
+    }
+  when: gaky_create_dept_shares | bool
+  changed_when: false

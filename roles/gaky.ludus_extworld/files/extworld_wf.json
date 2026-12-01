@@ -1,0 +1,231 @@
+[
+ {
+  "id": "EXTWORLDsim01",
+  "name": "External World (companies <-> GAKY)",
+  "nodes": [
+   {
+    "parameters": {},
+    "id": "Manual_Trigger",
+    "name": "Manual Trigger",
+    "type": "n8n-nodes-base.manualTrigger",
+    "typeVersion": 1,
+    "position": [
+     -600,
+     -40
+    ]
+   },
+   {
+    "parameters": {
+     "rule": {
+      "interval": [
+       {
+        "field": "minutes",
+        "minutesInterval": 8
+       }
+      ]
+     }
+    },
+    "id": "Schedule_Trigger",
+    "name": "Schedule Trigger",
+    "type": "n8n-nodes-base.scheduleTrigger",
+    "typeVersion": 1.2,
+    "position": [
+     -600,
+     120
+    ]
+   },
+   {
+    "parameters": {
+     "url": "http://ghosts-api:5000/api/machines",
+     "options": {}
+    },
+    "id": "Get_Machines",
+    "name": "Get Machines",
+    "type": "n8n-nodes-base.httpRequest",
+    "typeVersion": 4.2,
+    "position": [
+     -380,
+     40
+    ]
+   },
+   {
+    "parameters": {
+     "jsCode": "// find the external-world GHOSTS machine (registers as hostname gaky-extworld)\n// pick the MOST-RECENTLY-REPORTED gaky-extworld machine (the GHOSTS client sometimes re-registers\n// under a new id, leaving stale duplicates; always target the live one by lastReportedUtc).\nconst machines=$('Get Machines').all().map(i=>i.json);\nconst exts=machines.filter(m=>/extworld/i.test((m.name||m.host||'')))\n  .sort((a,b)=>String(b.lastReportedUtc||'').localeCompare(String(a.lastReportedUtc||'')));\nif(!exts.length){ return []; }         // box/client not up yet -> do nothing this tick\nconst machineId=exts[0].id;\nconst now=new Date(); const h=now.getHours(); const wd=now.getDay(); const weekend=(wd===0||wd===6);\nlet pr; if(weekend){pr=0.10;} else if(h>=8&&h<18){pr=1.0;} else if((h>=6&&h<8)||(h>=18&&h<21)){pr=0.35;} else {pr=0.08;}\nif(Math.random()>pr){ return []; }   // business-hours shaping: quiet nights + weekends\n\n// roster mirrors the GHOSTS external NPCs (gaky.ludus_extworld/files/external_personas.json);\n// desc+style carry each persona's CHARACTER so the LLM writes in-voice. Keep in sync with the NPCs.\nconst ROSTER=[\n {domain:'nordic-oak.se',company:'Nordic Oak AB',type:'customer',local:'erik.lindqvist',name:'Erik Lindqvist',ip:'81.228.0.10',desc:'Procurement manager at Nordic Oak AB, a Swedish oak-furniture dealer and repeat GAKY customer placing recurring desk/chair orders.',style:'Formal, concise Nordic business style; references order numbers and lead times.'},\n {domain:'nordic-oak.se',company:'Nordic Oak AB',type:'customer',local:'sofia.berg',name:'Sofia Berg',ip:'81.228.0.10',desc:'Account coordinator at Nordic Oak AB handling order logistics and invoice queries.',style:'Friendly, detail-oriented, polite follow-ups.'},\n {domain:'brussels-interiors.be',company:'Brussels Interiors SPRL',type:'customer',local:'marie.dubois',name:'Marie Dubois',ip:'91.176.0.10',desc:'Senior project buyer at Brussels Interiors (Belgian office fit-out firm) sourcing GAKY furniture for client projects.',style:'Bilingual FR/NL, warm but precise; ties orders to named projects and deadlines.'},\n {domain:'lazio-forniture.it',company:'Lazio Forniture Srl',type:'dealer',local:'giulia.ricci',name:'Giulia Ricci',ip:'79.0.0.10',desc:'Showroom manager at Lazio Forniture, the Rome dealer for GAKY\\'s Mobilia brand.',style:'Warm Italian business tone; chases catalogue lead times and restock quotes.'},\n {domain:'lazio-forniture.it',company:'Lazio Forniture Srl',type:'dealer',local:'marco.bruno',name:'Marco Bruno',ip:'79.0.0.10',desc:'Junior salesperson at Lazio Forniture following up quotes and stock.',style:'Eager, sometimes informal; short follow-ups.'},\n {domain:'deskpro-supplies.de',company:'DeskPro Supplies GmbH',type:'supplier',local:'hans.weber',name:'Hans Weber',ip:'212.185.1.10',desc:'Key account manager at DeskPro Supplies (German desk-component supplier) handling GAKY\\'s supply contract.',style:'Precise, formal German style; invoices and price lists, references contract terms.'},\n {domain:'deskpro-supplies.de',company:'DeskPro Supplies GmbH',type:'supplier',local:'lena.fischer',name:'Lena Fischer',ip:'212.185.1.10',desc:'Logistics coordinator at DeskPro Supplies sending delivery notes and scheduling shipments.',style:'Scheduling-focused; delivery-note numbers and dates.'},\n {domain:'timberline-wood.fi',company:'Timberline Wood Oy',type:'supplier',local:'aino.makinen',name:'Aino Makinen',ip:'91.152.0.10',desc:'Export manager at Timberline Wood supplying certified raw timber to GAKY\\'s Tunisian plant.',style:'Concise; references lot numbers, FSC certs and shipping schedules.'},\n {domain:'talentbridge-hr.eu',company:'TalentBridge Recruitment',type:'recruiter',local:'claire.moreau',name:'Claire Moreau',ip:'84.80.0.10',desc:'Senior recruiter at TalentBridge sending candidate CVs and arranging interviews for GAKY HR.',style:'Persuasive, follow-up heavy; proposes interview slots.'},\n {domain:'talentbridge-hr.eu',company:'TalentBridge Recruitment',type:'recruiter',local:'david.okonkwo',name:'David Okonkwo',ip:'84.80.0.10',desc:'Talent sourcer at TalentBridge pitching finance and developer candidates to GAKY HR.',style:'Upbeat, proactive; short candidate pitches.'},\n {domain:'fiduciaire-ledoux.be',company:'Fiduciaire Ledoux',type:'finance',local:'philippe.ledoux',name:'Philippe Ledoux',ip:'91.176.0.11',desc:'Partner at Fiduciaire Ledoux, GAKY\\'s external accountant, handling statements, VAT and year-end.',style:'Formal, deadline-driven French; references invoice and VAT numbers.'},\n {domain:'fiduciaire-ledoux.be',company:'Fiduciaire Ledoux',type:'finance',local:'anne.laurent',name:'Anne Laurent',ip:'91.176.0.11',desc:'Bookkeeper at Fiduciaire Ledoux doing invoice reconciliation and payment reminders.',style:'Methodical; itemized reconciliation queries.'},\n {domain:'meridian-logistics.eu',company:'Meridian Logistics',type:'logistics',local:'stefan.novak',name:'Stefan Novak',ip:'84.80.0.11',desc:'Freight coordinator at Meridian Logistics arranging shipments/ETAs between Belgium and the Tunisian plant.',style:'Terse, urgent; shipment numbers and tight timeframes.'},\n {domain:'meridian-logistics.eu',company:'Meridian Logistics',type:'logistics',local:'paula.costa',name:'Paula Costa',ip:'84.80.0.11',desc:'Customs broker at Meridian Logistics handling certificates of origin and clearance for GAKY\\'s Tunisia shipments.',style:'Precise; chases missing customs documents before deadlines.'}\n];\nconst TYPE_REC={\n customer:['mwebb','jberg','irossi','snguyen'],\n dealer:['mwebb','irossi','a.jelassi'],\n supplier:['nbensalah','lmoreau','rmansour','ochaabane'],\n recruiter:['hfischer','goconnor','fzahra'],\n finance:['nbensalah','lmoreau','rmansour','irossi'],\n logistics:['mwebb','ochaabane','abelhaj']\n};\nconst REC_NAME={mwebb:'Marcus Webb',jberg:'Jonas Berg',irossi:'Isabella Rossi',snguyen:'Sophie Nguyen','a.jelassi':'Amine Jelassi',nbensalah:'Nadia Ben Salah',lmoreau:'Lucas Moreau',rmansour:'Rania Mansour',ochaabane:'Omar Chaabane',hfischer:'Hannah Fischer',goconnor:'Grace OConnor',fzahra:'Fatima Zahra',abelhaj:'Ahmed Belhaj'};\nconst TOPICS={\n customer:['a new order for oak desks','the delivery date for our last order','a quote for 20 ergonomic chairs','product availability in the Mobilia range','adjusting quantities on our open order'],\n dealer:['a showroom restock order','a bulk quote for the Lazio showroom','lead times for the new catalogue','a dealer margin question'],\n supplier:['this month\\'s invoice','a delivery note for the last shipment','a price update for Q1 2026','a stock availability confirmation'],\n recruiter:['two candidate CVs for your open role','scheduling interviews next week','a shortlist for the finance position','availability for a screening call'],\n finance:['the October account statement','a VAT reconciliation question','a payment reminder for invoice 2026-1142','year-end closing documents'],\n logistics:['the shipment ETA for order 2026-558','customs documents for the Tunisia route','a delivery confirmation','a reschedule of tomorrow\\'s pickup']\n};\n// temperament per external contact (mirrors set-npc-personalities.py CURATED). Colours the tone.\nconst PERS={\n 'erik.lindqvist':'formal and reserved; proper salutations, precise',\n 'sofia.berg':'warm and approachable; polite and courteous',\n 'marie.dubois':'meticulous and pedantic; cites exact figures, dates and references',\n 'giulia.ricci':'cheerful and chatty; a little friendly small talk before business',\n 'marco.bruno':'pushy and over-persistent; repeats the ask and chases again, mildly nagging',\n 'hans.weber':'blunt and curt; very short, no pleasantries, straight to the point',\n 'lena.fischer':'formal and reserved; precise, no slang',\n 'aino.makinen':'meticulous and pedantic; exact lot numbers, certs and dates',\n 'claire.moreau':'pushy and over-persistent; follows up relentlessly (\"as per my last email\")',\n 'david.okonkwo':'cheerful and upbeat; friendly and proactive',\n 'philippe.ledoux':'meticulous and pedantic; exact invoice/VAT references and deadlines',\n 'anne.laurent':'anxious and worried; over-explains and asks for confirmation',\n 'stefan.novak':'blunt and curt; terse, time-pressured',\n 'paula.costa':'impatient and irritable; terse and visibly frustrated, pushes hard when documents are late'\n};\nconst rnd=(a)=>a[Math.floor(Math.random()*a.length)];\nconst c=rnd(ROSTER);\nconst recs=TYPE_REC[c.type]||['mwebb'];\nconst rl=rnd(recs);\nconst topic=rnd(TOPICS[c.type]||['a business matter']);\nreturn [{json:{machineId, company:c.company, ctype:c.type, fromAddr:c.local+'@'+c.domain, fromName:c.name, toAddr:rl+'@gaky.eu', recipient_name:(REC_NAME[rl]||rl), topic, persona_desc:c.desc, persona_style:c.style, persona_temperament:(PERS[c.local]||'professional and even-tempered'), sourceIp:(c.ip||'-'), inReplyTo:'-'}}];"
+    },
+    "id": "Pick_Exchange",
+    "name": "Pick Exchange",
+    "type": "n8n-nodes-base.code",
+    "typeVersion": 2,
+    "position": [
+     -160,
+     40
+    ]
+   },
+   {
+    "parameters": {
+     "promptType": "define",
+     "text": "Draft the email.",
+     "messages": {
+      "messageValues": [
+       {
+        "message": "=You are {{ $json.fromName }} at {{ $json.company }}, an external {{ $json.ctype }} company that does business with GAKY (a Belgian office-furniture firm; Italian branch Mobilia; manufacturing plant in Tunisia).\nYour role & character: {{ $json.persona_desc }}\nYour writing style: {{ $json.persona_style }}\nYour temperament RIGHT NOW: {{ $json.persona_temperament }} — let it clearly colour the tone (greeting, urgency, politeness, how hard you push).\nWrite a SHORT, realistic business email FROM you TO {{ $json.recipient_name }} at GAKY about {{ $json.topic }}, IN THAT CHARACTER, STYLE AND TEMPERAMENT.\nReply in EXACTLY this format: the FIRST line must be 'Subject: <a concise subject under 70 characters, no quotes, no markdown>', then a blank line, then 2 to 5 sentences of plain-text body. Invent plausible concrete details (order numbers, dates in 2026, quantities, EUR amounts) where natural. End with your name and company ({{ $json.company }}). No markdown, no 'Subject:' repeated in the body."
+       }
+      ]
+     },
+     "batching": {}
+    },
+    "id": "LLM_Draft_Ext",
+    "name": "LLM Draft Ext",
+    "type": "@n8n/n8n-nodes-langchain.chainLlm",
+    "typeVersion": 1.9,
+    "position": [
+     80,
+     40
+    ]
+   },
+   {
+    "parameters": {
+     "model": {
+      "__rl": true,
+      "value": "gemma4:26b",
+      "mode": "list",
+      "cachedResultName": "gemma4:26b"
+     },
+     "responsesApiEnabled": false,
+     "options": {
+      "temperature": 0.8
+     }
+    },
+    "id": "Model_Ext",
+    "name": "Model Ext",
+    "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+    "typeVersion": 1.3,
+    "position": [
+     80,
+     220
+    ],
+    "credentials": {
+     "openAiApi": {
+      "id": "anRMY36kfjCiGwSJ",
+      "name": "OpenAI account"
+     }
+    }
+   },
+   {
+    "parameters": {
+     "jsCode": "const p=$('Pick Exchange').first().json;\nconst raw=($json.text||'').trim();\nlet subject='', body=raw;\nconst mm=raw.match(/^\\s*subject\\s*:\\s*(.+)$/im);\nif(mm){ subject=mm[1].trim(); body=raw.replace(/^\\s*subject\\s*:.*(?:\\r?\\n)+/im,'').trim(); }\nif(!subject) subject=(p.topic||'Business enquiry');\nif(!body) body='Hello,\\n\\nFollowing up on '+(p.topic||'our last exchange')+'.\\n\\nBest regards,\\n'+p.fromName+'\\n'+p.company;\nconst b64=(s)=>Buffer.from(String(s),'utf8').toString('base64');\nconst sip=(p.sourceIp&&p.sourceIp!=='')?p.sourceIp:'-';\nconst irt=(p.inReplyTo&&p.inReplyTo!=='')?p.inReplyTo:'-';\nconst cmd=\"python3 /opt/gaky/ext-sendmail.py '\"+p.fromAddr+\"' '\"+b64(p.fromName)+\"' '\"+p.toAddr+\"' '\"+b64(subject)+\"' '\"+b64(body)+\"' '\"+sip+\"' '\"+irt+\"'\";\nconst update={id:'00000000-0000-0000-0000-000000000000',status:'Run',timeLineHandlers:[{handlerType:'Bash',initial:'',utcTimeOn:'00:00:00',utcTimeOff:'24:00:00',handlerArgs:{},loop:false,timeLineEvents:[{command:cmd,commandArgs:[],delayAfter:0,delayBefore:0}]}]};\nreturn [{json:{machineId:p.machineId, summary:'[ExtMail] '+p.company+' ('+p.fromAddr+') -> '+p.toAddr+' : '+subject, requestBody:{machineId:p.machineId,type:'TimelinePartial',status:'Active',update}}}];"
+    },
+    "id": "Build_Ext_Email",
+    "name": "Build Ext Email",
+    "type": "n8n-nodes-base.code",
+    "typeVersion": 2,
+    "position": [
+     320,
+     40
+    ]
+   },
+   {
+    "parameters": {
+     "method": "POST",
+     "url": "http://ghosts-api:5000/api/timelines",
+     "sendBody": true,
+     "specifyBody": "json",
+     "jsonBody": "={{ JSON.stringify($json.requestBody) }}",
+     "options": {}
+    },
+    "id": "POST_Timeline",
+    "name": "POST Timeline",
+    "type": "n8n-nodes-base.httpRequest",
+    "typeVersion": 4.2,
+    "position": [
+     560,
+     40
+    ]
+   }
+  ],
+  "connections": {
+   "Manual Trigger": {
+    "main": [
+     [
+      {
+       "node": "Get Machines",
+       "type": "main",
+       "index": 0
+      }
+     ]
+    ]
+   },
+   "Schedule Trigger": {
+    "main": [
+     [
+      {
+       "node": "Get Machines",
+       "type": "main",
+       "index": 0
+      }
+     ]
+    ]
+   },
+   "Get Machines": {
+    "main": [
+     [
+      {
+       "node": "Pick Exchange",
+       "type": "main",
+       "index": 0
+      }
+     ]
+    ]
+   },
+   "Pick Exchange": {
+    "main": [
+     [
+      {
+       "node": "LLM Draft Ext",
+       "type": "main",
+       "index": 0
+      }
+     ]
+    ]
+   },
+   "Model Ext": {
+    "ai_languageModel": [
+     [
+      {
+       "node": "LLM Draft Ext",
+       "type": "ai_languageModel",
+       "index": 0
+      }
+     ]
+    ]
+   },
+   "LLM Draft Ext": {
+    "main": [
+     [
+      {
+       "node": "Build Ext Email",
+       "type": "main",
+       "index": 0
+      }
+     ]
+    ]
+   },
+   "Build Ext Email": {
+    "main": [
+     [
+      {
+       "node": "POST Timeline",
+       "type": "main",
+       "index": 0
+      }
+     ]
+    ]
+   }
+  },
+  "active": false,
+  "settings": {
+   "executionOrder": "v1"
+  },
+  "meta": {}
+ }
+]

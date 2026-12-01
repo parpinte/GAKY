@@ -1,0 +1,23 @@
+---
+galaxy_info:
+  role_name: ludus_fleet
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Stands up a Fleet Server container alongside the docker-elk stack and
+    preconfigures Fleet (default ES output, Fleet Server host, agent policies +
+    system/windows integrations) declaratively via kibana.yml, so endpoints run
+    Fleet-managed Elastic Agents that ship ES-direct. Lab posture: HTTP/insecure.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - fleet
+    - elastic-agent
+    - elasticsearch
+    - siem
+    - ludus
+dependencies: []

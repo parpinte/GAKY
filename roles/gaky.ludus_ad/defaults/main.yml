@@ -1,0 +1,88 @@
+---
+# ===== Domain =====
+gaky_domain: gaky.lab
+gaky_netbios: GAKY
+gaky_base_dn: "DC=gaky,DC=lab"
+
+# Deliberately weak password policy so the planted weak creds actually take.
+gaky_pw_complexity: false
+gaky_pw_min_length: 6
+
+# Public company domain (separate from the AD domain) + the DMZ BIND9 that serves it.
+# The DC gets a conditional forwarder so domain members can resolve gaky.eu.
+gaky_public_domain: gaky.eu
+gaky_public_dns_ip: "10.12.20.14"
+gaky_add_public_forwarder: true
+
+# ===== Well-known OU DNs =====
+gaky_groups_ou: "OU=Groups,OU=GAKY,DC=gaky,DC=lab"
+gaky_svc_ou: "OU=ServiceAccounts,OU=GAKY,DC=gaky,DC=lab"
+
+# ===== OU tree (created parent-first, order matters) =====
+gaky_ous:
+  - { name: GAKY,             path: "DC=gaky,DC=lab" }
+  - { name: Departments,      path: "OU=GAKY,DC=gaky,DC=lab" }
+  - { name: HR,               path: "OU=Departments,OU=GAKY,DC=gaky,DC=lab" }
+  - { name: Finance,          path: "OU=Departments,OU=GAKY,DC=gaky,DC=lab" }
+  - { name: Dev,              path: "OU=Departments,OU=GAKY,DC=gaky,DC=lab" }
+  - { name: IT,               path: "OU=Departments,OU=GAKY,DC=gaky,DC=lab" }
+  - { name: Helpdesk,         path: "OU=Departments,OU=GAKY,DC=gaky,DC=lab" }
+  - { name: SOC,              path: "OU=Departments,OU=GAKY,DC=gaky,DC=lab" }
+  - { name: Management,       path: "OU=Departments,OU=GAKY,DC=gaky,DC=lab" }
+  - { name: Computers,        path: "OU=GAKY,DC=gaky,DC=lab" }
+  - { name: HR-Computers,     path: "OU=Computers,OU=GAKY,DC=gaky,DC=lab" }
+  - { name: Finance-Computers, path: "OU=Computers,OU=GAKY,DC=gaky,DC=lab" }
+  - { name: Dev-Computers,    path: "OU=Computers,OU=GAKY,DC=gaky,DC=lab" }
+  - { name: Admin-Computers,  path: "OU=Computers,OU=GAKY,DC=gaky,DC=lab" }
+  - { name: Groups,           path: "OU=GAKY,DC=gaky,DC=lab" }
+  - { name: ServiceAccounts,  path: "OU=GAKY,DC=gaky,DC=lab" }
+  # Linux server computer accounts (domain-joined via gaky.ludus_linux_join), by department
+  - { name: Servers,          path: "OU=GAKY,DC=gaky,DC=lab" }
+  - { name: DMZ,              path: "OU=Servers,OU=GAKY,DC=gaky,DC=lab" }
+  - { name: Dev,              path: "OU=Servers,OU=GAKY,DC=gaky,DC=lab" }
+  - { name: SOC,              path: "OU=Servers,OU=GAKY,DC=gaky,DC=lab" }
+  - { name: Finance,          path: "OU=Servers,OU=GAKY,DC=gaky,DC=lab" }
+
+# ===== Global (department) groups =====
+gaky_global_groups:
+  - GG_HR
+  - GG_Finance
+  - GG_Dev
+  - GG_IT
+  - GG_Helpdesk
+  - GG_SOC
+  - GG_Mgmt
+  - GG_WorkstationAdmins   # cross-workstation local admins (NOT domain admins)
+
+# Explicit privileged memberships (kept out of the CSV for clarity).
+gaky_domain_admins:
+  - lhaddad          # Helpdesk Lead -> full Domain Admin (confirmed)
+gaky_workstation_admins:
+  - trivera          # Helpdesk Technician -> local admin on all workstations
+  - svc_wksadmin     # service account -> local admin on all workstations, NOT DA
+
+# ===== Department file shares (SMB, hosted on the DC) =====
+# One folder per department, restricted to its global group (AGDLP): the group gets Modify,
+# admins/SYSTEM get Full, cross-department access is denied by default. Audit SACLs + Object
+# Access auditing are enabled so file access (5140/5145/4663) flows to ELK. A group-aware
+# logon script maps H: to each user's department share. Enables exfil/ransomware/permission-
+# abuse/insider scenarios with attributable, audited telemetry.
+gaky_create_dept_shares: true
+gaky_shares_root: 'C:\Shares'
+gaky_dept_shares:
+  - { name: HR,         group: GG_HR }
+  - { name: Finance,    group: GG_Finance }
+  - { name: Dev,        group: GG_Dev }
+  - { name: IT,         group: GG_IT }
+  - { name: Helpdesk,   group: GG_Helpdesk }
+  - { name: SOC,        group: GG_SOC }
+  - { name: Management, group: GG_Mgmt }
+
+# ===== Service accounts with intentional weaknesses =====
+gaky_service_accounts:
+  - { sam: svc_sql,       password: "Summer2021",        description: "SQL Server service account",         spns: ["MSSQLSvc/sql.gaky.lab:1433"], member_of: [GG_IT] }        # Kerberoastable
+  - { sam: svc_web,       password: "Spr1ng2026",        description: "IIS web app service account",         asrep: true,                          member_of: [GG_IT] }        # AS-REP roastable
+  - { sam: svc_backup,    password: "B@ckup#B0x2026!",   description: "Backup service account",              member_of: ["Backup Operators"] }                                # Privileged builtin
+  - { sam: svc_scan,      password: "Sc@nP@ss2026!",     description: "Scanner svc - pwd is Sc@nP@ss2026!",  member_of: [GG_IT] }                                             # Password in description
+  - { sam: backup_admin,  password: "Dorm@ntAcct2019!",  description: "Legacy backup admin (dormant)",       member_of: ["Domain Admins"] }                                   # Dormant privileged
+  - { sam: svc_wksadmin,  password: "Wks@dminGaky2026!", description: "Workstation local-admin svc (not DA)", member_of: [GG_WorkstationAdmins] }

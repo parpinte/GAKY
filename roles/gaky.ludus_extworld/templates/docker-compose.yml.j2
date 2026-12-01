@@ -1,0 +1,36 @@
+# Managed by gaky.ludus_extworld — multi-domain docker-mailserver = the external companies' MTA.
+# Receives GAKY's replies to the company domains (so threads continue). No defenses / plaintext,
+# matching the lab's deliberately-insecure posture.
+services:
+  extmailserver:
+    image: {{ extworld_image }}:{{ extworld_image_tag }}
+    container_name: extmailserver
+    hostname: {{ extworld_mail_hostname }}
+    security_opt:
+      - apparmor=unconfined
+    environment:
+      SSL_TYPE: ""                 # plaintext (lab); receiving replies needs no TLS
+      SPOOF_PROTECTION: "0"
+      ENABLE_RSPAMD: "0"
+      ENABLE_CLAMAV: "0"
+      ENABLE_FAIL2BAN: "0"
+      ENABLE_SPAMASSASSIN: "0"
+      ENABLE_OPENDKIM: "0"
+      ENABLE_OPENDMARC: "0"
+      ENABLE_AMAVIS: "0"
+      AMAVIS_LOGLEVEL: "-1"
+      PERMIT_DOCKER: "connected-networks"
+      POSTMASTER_ADDRESS: "postmaster@{{ extworld_postmaster_domain }}"
+      LOG_LEVEL: "info"
+      ONE_DIR: "1"
+    ports:
+      - "25:25"      # SMTP — receives GAKY's replies to the company domains
+      - "143:143"    # IMAP (plaintext)
+      - "587:587"    # submission
+    volumes:
+      - {{ extworld_base_dir }}/dms/mail-data:/var/mail
+      - {{ extworld_base_dir }}/dms/mail-state:/var/mail-state
+      - {{ extworld_base_dir }}/dms/mail-logs:/var/log/mail
+      - {{ extworld_base_dir }}/dms/config:/tmp/docker-mailserver
+      - /etc/localtime:/etc/localtime:ro
+    restart: always

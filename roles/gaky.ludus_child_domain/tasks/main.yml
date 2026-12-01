@@ -1,0 +1,159 @@
+---
+# gaky.ludus_child_domain — Create an AD child domain (idempotent)
+#
+# FORK of badsectorlabs.ludus_windows_utils.ludus_child_domain (upstream @main).
+# Divergence from upstream is intentionally minimal — only two things changed:
+#   1. The pre-promotion readiness gate is hardened: instead of a single DNS
+#      A-record resolve, we block until the parent DC's RPC endpoint mapper (135),
+#      LDAP (389), the DC-locator (nltest /dsgetdc) AND the _msdcs SRV record are
+#      all live, then a short stabilization sleep. Upstream's DNS-only check let
+#      promotion fire before the parent's RPC was ready → "DCPromo exited with 54".
+#   2. The "Create child domain" task gets until/retries/delay so a transient
+#      parent-readiness hiccup self-heals instead of failing the whole deploy.
+# Everything else (feature install, DNS client config, module params, the
+# post-promotion ADWS/Netlogon/DNS waits) is byte-for-byte upstream.
+#
+# microsoft.ad.domain_child is idempotent - it detects if already a DC and skips.
+
+# Step 1: Install AD Domain Services (idempotent - skips if installed)
+- name: Install AD Domain Services feature
+  ansible.windows.win_feature:
+    name:
+      - AD-Domain-Services
+      - RSAT-AD-Tools
+      - RSAT-AD-PowerShell
+    state: present
+    include_management_tools: true
+
+# Step 2: Configure DNS to include parent DC IP and this host's IP
+- name: Configure DNS to include parent DC and self
+  ansible.windows.win_dns_client:
+    adapter_names: "*"
+    ipv4_addresses:
+      - "{{ ludus_parent_dc_ip }}"
+      - "127.0.0.1"
+
+# Step 2b: Wait for the parent DC to be FULLY ready for a child promotion.
+# DCPromo exit 54/77 happens when the parent's DNS/RPC is not yet ready at the
+# instant Install-ADDSDomain runs. A DNS A-record resolve (upstream) is not
+# enough — the promotion also needs the RPC endpoint mapper, LDAP, and a working
+# DC locator. Block until all of those succeed, then let it settle briefly.
+- name: Wait for parent DC to be promotion-ready (DNS + RPC + LDAP + DC locator)
+  ansible.windows.win_powershell:
+    script: |
+      $ErrorActionPreference = 'Stop'
+      $parent   = "{{ ludus_parent_domain_fqdn }}"
+      $parentIp = "{{ ludus_parent_dc_ip }}"
+      $timeout  = 420
+      $timer    = [System.Diagnostics.Stopwatch]::StartNew()
+      $lastErr  = ""
+      while ($timer.Elapsed.TotalSeconds -lt $timeout) {
+        try {
+          # 1. Parent domain A record resolvable via the parent DC's DNS
+          $null = Resolve-DnsName $parent -Server $parentIp -ErrorAction Stop
+
+          # 2. RPC endpoint mapper (135) and LDAP (389) open on the parent DC
+          $rpc  = Test-NetConnection -ComputerName $parentIp -Port 135 -WarningAction SilentlyContinue
+          $ldap = Test-NetConnection -ComputerName $parentIp -Port 389 -WarningAction SilentlyContinue
+          if (-not $rpc.TcpTestSucceeded)  { throw "RPC 135 not open on $parentIp" }
+          if (-not $ldap.TcpTestSucceeded) { throw "LDAP 389 not open on $parentIp" }
+
+          # 3. DC locator can actually find a DC for the parent domain
+          $null = & nltest ("/dsgetdc:" + $parent) 2>&1
+          if ($LASTEXITCODE -ne 0) { throw "nltest /dsgetdc:$parent returned $LASTEXITCODE" }
+
+          # 4. The forest DC-locator SRV record is published
+          $null = Resolve-DnsName -Type SRV ("_ldap._tcp.dc._msdcs." + $parent) -Server $parentIp -ErrorAction Stop
+
+          Write-Output "Parent DC $parent is promotion-ready"
+          Start-Sleep -Seconds 20    # let the parent settle before promoting
+          $Ansible.Changed = $false
+          return
+        } catch {
+          $lastErr = $_.Exception.Message
+          Start-Sleep -Seconds 10
+        }
+      }
+      throw "Parent DC '$parent' not promotion-ready after ${timeout}s. Last error: $lastErr"
+  changed_when: false
+
+# Step 3: Create the child domain (idempotent - skips if already DC).
+# until/retries added so a transient parent-readiness failure self-heals rather
+# than aborting the whole deploy (upstream ran this exactly once).
+# Wrapped in block/rescue so that on failure we surface the REAL DCPromo reason
+# from C:\Windows\debug\dcpromoui.log into the Ludus deploy logs (the module only
+# reports the terse "DCPromo exited with N"). Client-only diagnosis — no VM login.
+- name: Create child domain (with on-failure diagnostics)
+  block:
+    - name: Create child domain
+      microsoft.ad.domain_child:
+        dns_domain_name: "{{ ludus_child_domain_fqdn }}"
+        domain_admin_user: "{{ ludus_domain_admin_user | default(defaults.ad_domain_admin + '@' + ludus_parent_domain_fqdn) }}"
+        domain_admin_password: "{{ ludus_domain_admin_password | default(defaults.ad_domain_admin_password) }}"
+        safe_mode_password: "{{ ludus_safe_mode_password | default(defaults.ad_domain_admin_password | default('password')) }}"
+        create_dns_delegation: "{{ ludus_create_dns_delegation | default(true) }}"
+        install_dns: true
+        reboot: true
+      register: _child_domain_result
+      until: _child_domain_result is succeeded
+      retries: 2
+      delay: 120
+  rescue:
+    - name: Dump DCPromo failure diagnostics
+      ansible.windows.win_powershell:
+        script: |
+          $ErrorActionPreference = 'SilentlyContinue'
+          Write-Output "===== dcpromoui.log (last 60 lines) ====="
+          Get-Content C:\Windows\debug\dcpromoui.log -Tail 60
+          Write-Output "===== dcpromo.log (last 40 lines) ====="
+          Get-Content C:\Windows\debug\dcpromo.log -Tail 40
+          Write-Output "===== Directory Service event log (last 10) ====="
+          Get-WinEvent -LogName 'Directory Service' -MaxEvents 10 |
+            ForEach-Object { "{0} [{1}] {2}" -f $_.TimeCreated,$_.Id,($_.Message -replace "`r`n"," ") }
+          Write-Output "===== System event log: last 10 errors ====="
+          Get-WinEvent -FilterHashtable @{LogName='System';Level=1,2} -MaxEvents 10 |
+            ForEach-Object { "{0} [{1}] {2}" -f $_.TimeCreated,$_.Id,($_.Message -replace "`r`n"," ") }
+      register: _dcpromo_diag
+      changed_when: false
+    - name: Show DCPromo failure diagnostics
+      ansible.builtin.debug:
+        var: _dcpromo_diag.output
+    - name: Re-fail after emitting diagnostics
+      ansible.builtin.fail:
+        msg: >-
+          Child domain promotion failed. See the 'Show DCPromo failure
+          diagnostics' task above for the real dcpromoui.log reason.
+
+# Step 4: Wait for AD Web Services to be ready after promotion
+- name: Wait for Active Directory Web Services to start
+  ansible.windows.win_service:
+    name: ADWS
+    state: started
+  register: _adws_status
+  until: _adws_status is success
+  retries: 30
+  delay: 30
+  when: _child_domain_result.changed
+
+# Step 5: Wait for Netlogon service (required for domain joins from member servers)
+- name: Wait for Netlogon service to be ready
+  ansible.windows.win_service:
+    name: Netlogon
+    state: started
+  register: _netlogon_status
+  until: _netlogon_status is success
+  retries: 30
+  delay: 30
+  when: _child_domain_result.changed
+
+# Step 6: Verify DNS is resolving the child domain before returning
+- name: Wait for DNS to resolve child domain
+  ansible.windows.win_powershell:
+    script: |
+      Resolve-DnsName "{{ ludus_child_domain_fqdn }}" -ErrorAction Stop
+      $Ansible.Changed = $false
+  register: _dns_result
+  until: _dns_result is succeeded
+  retries: 20
+  delay: 30
+  when: _child_domain_result.changed

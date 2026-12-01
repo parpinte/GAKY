@@ -1,0 +1,4 @@
+mysql -uroot -p{{ gaky_web_mysql_root_pw }} {{ gaky_web_db_name }} -e "select username,password from credentials_backup"
+smbclient //DC01/HR -U 'gaky.lab\{{ gaky_web_loot_creds[0].username }}' -c 'ls'
+ping -c1 {{ gaky_web_dc_ip }}
+curl -s ldap://{{ gaky_web_dc_ip }}

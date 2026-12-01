@@ -1,0 +1,22 @@
+---
+galaxy_info:
+  role_name: filebeat
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Profile-driven Filebeat collector for Debian. A single log_profile variable
+    selects which log files are shipped to Logstash. The dns_server profile also
+    ensures BIND9 query logging is enabled. Every event is enriched with
+    log_profile, vm_name and scenario_id for labeled telemetry.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - filebeat
+    - debian
+    - siem
+    - ludus
+dependencies: []

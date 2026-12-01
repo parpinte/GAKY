@@ -1,0 +1,23 @@
+---
+# =====================================================================================
+# gaky.ludus_proxy  —  reusable nginx reverse proxy so an app opens on a clean HTTPS name
+# with NO port. Runs on the app's own box: listens on :443 (self-signed) and forwards to
+# the app's real local port. DNS already points the name at this box, so no DNS change is
+# needed for the box itself (add friendly CNAMEs in gaky.ludus_dns for nicer names).
+# Apply once per app box with role_vars.
+# =====================================================================================
+
+# Space-separated hostname(s) nginx answers for (REQUIRED). First name = cert CN.
+proxy_server_name: ""
+
+# The upstream the app actually listens on (host:port). Use 127.0.0.1 for a local container.
+proxy_backend: "http://127.0.0.1:80"
+# Set true when the backend speaks HTTPS with a self-signed cert (e.g. OpenCloud :9200).
+proxy_backend_is_https: false
+
+proxy_listen_port: 443
+proxy_redirect_http: true          # also listen :80 and 301 -> https
+proxy_websockets: true             # forward Upgrade/Connection (Kibana / EveBox need this)
+proxy_client_max_body_size: "0"    # 0 = unlimited (large file uploads)
+proxy_cert_dir: /etc/nginx/certs
+proxy_cert_days: 3650

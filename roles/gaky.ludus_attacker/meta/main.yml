@@ -1,0 +1,20 @@
+---
+galaxy_info:
+  role_name: ludus_attacker
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Configures the Kali attacker box: pins its DNS resolver to the DMZ BIND9 server
+    so it resolves the company's public gaky.eu namespace (and still recurses to the
+    internet for everything else). Placeholder for future attacker tooling / SNAT.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - kali
+    - attacker
+    - ludus
+dependencies: []

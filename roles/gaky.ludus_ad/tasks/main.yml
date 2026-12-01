@@ -1,0 +1,184 @@
+---
+# Runs on DC01 (primary-dc) after Ludus has promoted the domain.
+
+- name: Weaken the default domain password policy (planted weakness)
+  ansible.windows.win_shell: >-
+    Set-ADDefaultDomainPasswordPolicy -Identity {{ gaky_domain }}
+    -ComplexityEnabled ${{ 'true' if gaky_pw_complexity else 'false' }}
+    -MinPasswordLength {{ gaky_pw_min_length }}
+  changed_when: false
+
+- name: Create the OU tree (parent-first)
+  microsoft.ad.ou:
+    name: "{{ item.name }}"
+    path: "{{ item.path }}"
+    state: present
+  loop: "{{ gaky_ous }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Create global (department) groups
+  microsoft.ad.group:
+    name: "{{ item }}"
+    scope: global
+    path: "{{ gaky_groups_ou }}"
+    state: present
+  loop: "{{ gaky_global_groups }}"
+
+- name: Read the employee roster from CSV
+  community.general.read_csv:
+    path: "{{ role_path }}/files/users.csv"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: gaky_roster
+
+- name: Create employee accounts
+  microsoft.ad.user:
+    identity: "{{ item.sam }}"
+    name: "{{ item.first_name }} {{ item.last_name }}"
+    firstname: "{{ item.first_name }}"
+    surname: "{{ item.last_name }}"
+    sam_account_name: "{{ item.sam }}"
+    upn: "{{ item.upn }}"
+    password: "{{ item.password }}"
+    path: "{{ item.ou_dn }}"
+    description: "{{ item.description }}"
+    enabled: "{{ item.enabled | bool }}"
+    update_password: on_create
+    password_never_expires: true
+    groups:
+      add: "{{ ([item.global_group] + (item.extra_groups.split(';') if item.extra_groups else [])) | map('trim') | reject('equalto', '') | list }}"
+  loop: "{{ gaky_roster.list }}"
+  loop_control:
+    label: "{{ item.sam }} ({{ item.pw_strength }})"
+
+- name: Create service accounts
+  microsoft.ad.user:
+    identity: "{{ item.sam }}"
+    name: "{{ item.sam }}"
+    sam_account_name: "{{ item.sam }}"
+    upn: "{{ item.sam }}@{{ gaky_domain }}"
+    password: "{{ item.password }}"
+    path: "{{ gaky_svc_ou }}"
+    description: "{{ item.description }}"
+    enabled: true
+    update_password: on_create
+    password_never_expires: true
+    spn: "{{ {'set': item.spns} if (item.spns is defined) else omit }}"
+    groups:
+      add: "{{ item.member_of }}"
+  loop: "{{ gaky_service_accounts }}"
+  loop_control:
+    label: "{{ item.sam }}"
+
+- name: Flag AS-REP-roastable service accounts (do not require Kerberos pre-auth)
+  ansible.windows.win_shell: >-
+    Set-ADAccountControl -Identity {{ item.sam }} -DoesNotRequirePreAuth $true
+  loop: "{{ gaky_service_accounts }}"
+  when: item.asrep | default(false)
+  changed_when: false
+  loop_control:
+    label: "{{ item.sam }}"
+
+# Service-account and employee group memberships (incl. Domain Admins for lhaddad and
+# GG_WorkstationAdmins for trivera/svc_wksadmin) are assigned from the ACCOUNT side above
+# via `groups: add`, which resolves groups reliably regardless of their OU.
+
+- name: Add conditional forwarder so members resolve the public domain via DMZ BIND9
+  ansible.windows.win_shell: |
+    if (-not (Get-DnsServerZone -Name '{{ gaky_public_domain }}' -ErrorAction SilentlyContinue)) {
+      Add-DnsServerConditionalForwarderZone -Name '{{ gaky_public_domain }}' -MasterServers {{ gaky_public_dns_ip }}
+      Write-Output 'created'
+    } else { Write-Output 'exists' }
+  register: gaky_cf
+  changed_when: "'created' in gaky_cf.stdout"
+  when: gaky_add_public_forwarder | bool
+
+# ===================== Department file shares =====================
+# Create one SMB share per department on the DC with AGDLP NTFS perms + audit SACLs + bait
+# files. Idempotent (re-run safe). Uses [Type]::new() for the ACL rules (New-Object mis-parses
+# in a multi-line array). BUILTIN\Administrators is granted so the provisioning user never
+# locks itself out.
+- name: Create department file shares (folders + AGDLP NTFS + audit SACL + bait files)
+  ansible.windows.win_shell: |
+    $ErrorActionPreference = 'Stop'
+    $root  = '{{ gaky_shares_root }}'
+    $depts = @{
+    {% for s in gaky_dept_shares %}
+      '{{ s.name }}' = '{{ gaky_netbios }}\{{ s.group }}'
+    {% endfor %}
+    }
+    New-Item -ItemType Directory -Path $root -Force | Out-Null
+    foreach ($d in $depts.Keys) {
+      $path = Join-Path $root $d
+      $grp  = $depts[$d]
+      New-Item -ItemType Directory -Path $path -Force | Out-Null
+      if (-not (Get-SmbShare -Name $d -ErrorAction SilentlyContinue)) {
+        New-SmbShare -Name $d -Path $path -FullAccess 'Authenticated Users' | Out-Null
+      }
+      # NTFS: break inheritance, allow only dept group + admins + SYSTEM
+      $acl = Get-Acl $path
+      $acl.SetAccessRuleProtection($true, $false)
+      $acl.Access | ForEach-Object { [void]$acl.RemoveAccessRule($_) }
+      $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new('SYSTEM','FullControl','ContainerInherit,ObjectInherit','None','Allow'))
+      $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new('BUILTIN\Administrators','FullControl','ContainerInherit,ObjectInherit','None','Allow'))
+      $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new('{{ gaky_netbios }}\Domain Admins','FullControl','ContainerInherit,ObjectInherit','None','Allow'))
+      $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new($grp,'Modify','ContainerInherit,ObjectInherit','None','Allow'))
+      Set-Acl -Path $path -AclObject $acl
+      # Audit SACL: log success+failure access by anyone
+      $sacl = Get-Acl -Path $path -Audit
+      $sacl.AddAuditRule([System.Security.AccessControl.FileSystemAuditRule]::new('Everyone','ReadData,WriteData,Delete,ChangePermissions','ContainerInherit,ObjectInherit','None','Success,Failure'))
+      Set-Acl -Path $path -AclObject $sacl
+      # bait files (only if absent, so re-runs don't clobber attacker artifacts)
+      switch ($d) {
+        'HR'         { $f = Join-Path $path 'payroll_2026.csv';  if (-not (Test-Path $f)) { "Name,Salary,SSN`r`nAmira Trabelsi,110000,94-05-25`r`nHannah Fischer,48000,90-03-11" | Out-File $f -Encoding utf8 } }
+        'Finance'    { $f = Join-Path $path 'Q3_financials.txt'; if (-not (Test-Path $f)) { "GAKY Furnishings - Q3 2026 Financial Results - CONFIDENTIAL" | Out-File $f -Encoding utf8 } }
+        'IT'         { $f = Join-Path $path 'infra_notes.txt';   if (-not (Test-Path $f)) { "MySQL gaky/gakypass`r`nweb admin/Password123!" | Out-File $f -Encoding utf8 } }
+        'Dev'        { $f = Join-Path $path 'dev_notes.txt';     if (-not (Test-Path $f)) { "TODO: rotate the gaky_access API token before release" | Out-File $f -Encoding utf8 } }
+        default      { $f = Join-Path $path 'README.txt';        if (-not (Test-Path $f)) { "Internal $d department files - GAKY Furnishings." | Out-File $f -Encoding utf8 } }
+      }
+    }
+  when: gaky_create_dept_shares | bool
+  changed_when: false
+
+- name: Enable Object Access auditing on the DC (File Share + File System)
+  ansible.windows.win_shell: |
+    auditpol /set /subcategory:"File Share" /success:enable /failure:enable | Out-Null
+    auditpol /set /subcategory:"File System" /success:enable /failure:enable | Out-Null
+    auditpol /set /subcategory:"Detailed File Share" /success:enable | Out-Null
+  when: gaky_create_dept_shares | bool
+  changed_when: false
+
+# Group-aware logon script -> maps H: to the caller's department share (%LOGONSERVER% = the DC).
+- name: Deploy the department drive-map logon script to NETLOGON
+  ansible.windows.win_copy:
+    dest: 'C:\Windows\SYSVOL\sysvol\{{ gaky_domain }}\scripts\map-dept-drive.cmd'
+    content: |
+      @echo off
+      {% for s in gaky_dept_shares %}
+      whoami /groups | findstr /i "{{ s.group }}" >nul && (net use H: %LOGONSERVER%\{{ s.name }} /persistent:no & goto :done)
+      {% endfor %}
+      :done
+  when: gaky_create_dept_shares | bool
+
+- name: Assign the drive-map logon script to all department users
+  ansible.windows.win_shell: >-
+    Get-ADUser -Filter * -SearchBase "OU=Departments,OU=GAKY,{{ gaky_base_dn }}"
+    | Set-ADUser -ScriptPath "map-dept-drive.cmd"
+  when: gaky_create_dept_shares | bool
+  changed_when: false
+
+- name: Set the Belgian (AZERTY) keyboard on the DC (all users + login screen)
+  ansible.windows.win_shell: |
+    $ErrorActionPreference = 'SilentlyContinue'
+    try {
+      $list = New-WinUserLanguageList en-US
+      $list.Add("fr-BE")
+      Set-WinUserLanguageList $list -Force
+      Set-WinDefaultInputMethodOverride -InputTip "080C:0000080C"
+      Copy-UserInternationalSettingsToSystem -WelcomeScreen $true -NewUser $true
+    } catch {}
+    exit 0
+  changed_when: false
+  failed_when: false          # purely cosmetic; some cmdlets misbehave over WinRM - never fail the DC on this

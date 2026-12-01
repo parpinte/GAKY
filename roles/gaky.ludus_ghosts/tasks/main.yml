@@ -1,0 +1,332 @@
+---
+# ---------------------------------------------------------------------------------------
+# Docker engine. GHOSTS builds the api/frontend from source and pulls the n8n image, whose
+# layers are zstd-compressed. Debian 12's packaged docker.io (20.10) predates zstd support
+# -> the n8n pull dies with "archive/tar: invalid tar header". Install modern docker-ce
+# from Docker's official apt repo, which handles zstd and ships the compose plugin.
+# ---------------------------------------------------------------------------------------
+- name: Remove distro Docker packages that conflict with docker-ce
+  ansible.builtin.apt:
+    name: [docker.io, docker-doc, docker-compose, podman-docker, containerd, runc]
+    state: absent
+  failed_when: false
+
+- name: Install prerequisites (git, apparmor, gnupg, curl, ca-certificates)
+  ansible.builtin.apt:
+    name: [git, apparmor, gnupg, curl, ca-certificates]
+    state: present
+    update_cache: true
+
+- name: Create the apt keyrings directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Add Docker's official GPG key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/debian/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+
+- name: Detect the dpkg architecture
+  ansible.builtin.command: dpkg --print-architecture
+  register: ghosts_dpkg_arch
+  changed_when: false
+
+- name: Add the Docker apt repository
+  ansible.builtin.apt_repository:
+    repo: "deb [arch={{ ghosts_dpkg_arch.stdout }} signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian {{ ansible_distribution_release }} stable"
+    filename: docker
+    state: present
+
+- name: Install docker-ce + compose plugin (zstd-capable engine)
+  ansible.builtin.apt:
+    name: [docker-ce, docker-ce-cli, containerd.io, docker-buildx-plugin, docker-compose-plugin]
+    state: present
+    update_cache: true
+  register: ghosts_pkgs
+
+- name: Ensure Docker is running and enabled
+  ansible.builtin.systemd:
+    name: docker
+    state: started
+    enabled: true
+
+# The debian-12 template ships no apparmor userspace, so a Docker that started before
+# apparmor was installed can't load its profile -> image BUILDS fail. Restart once present.
+- name: Restart Docker so it loads the apparmor profile (needed for image builds)
+  ansible.builtin.systemd:
+    name: docker
+    state: restarted
+  when: ghosts_pkgs is changed
+
+# ---------------------------------------------------------------------------------------
+# Clone + configure + build the stack (official quickstart flow).
+# ---------------------------------------------------------------------------------------
+- name: Clone the GHOSTS repository
+  ansible.builtin.git:
+    repo: "{{ ghosts_repo }}"
+    dest: "{{ ghosts_base_dir }}"
+    version: "{{ ghosts_repo_version }}"
+    update: false          # don't clobber our .env / override on re-runs
+
+- name: Render the .env (DB password + browser-facing URLs)
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ ghosts_base_dir }}/{{ ghosts_compose_subdir }}/.env"
+    mode: "0644"
+
+- name: Drop the lab compose override (apparmor unconfined + IP CORS origin)
+  ansible.builtin.template:
+    src: docker-compose.override.yml.j2
+    dest: "{{ ghosts_base_dir }}/{{ ghosts_compose_subdir }}/docker-compose.override.yml"
+    mode: "0644"
+
+# BUGFIX (upstream): the Machines-page "Run Timeline" posts the timeline under JSON key
+# `timeline`, but POST /api/timelines binds MachineUpdateViewModel.Update -> the timeline is
+# dropped, the client gets an EMPTY (null) update and runs nothing. Reshape the request in
+# TimelineService.postTimeline() to send it under `update` (the API's real contract, same as
+# the working /api/machineupdates path). One-file, idempotent (once patched the original line
+# no longer matches). Applied in source BEFORE the Angular image is built.
+- name: Patch the frontend Run-Timeline payload (send timeline under `update`, not `timeline`)
+  ansible.builtin.replace:
+    path: "{{ ghosts_base_dir }}/src/Ghosts.Frontend/src/app/core/services/timeline.service.ts"
+    regexp: 'return this\.http\.post<void>\(this\.apiUrl, request\);'
+    replace: "const body = { machineId: request.machineId, type: 'Timeline', status: 'Active', update: request.timeline }; return this.http.post<void>(this.apiUrl, body);"
+
+# Builds api (.NET) + frontend (Angular) from source and starts all five containers.
+# First build can take 15-30 min.
+- name: Build and start the GHOSTS stack
+  ansible.builtin.command:
+    cmd: docker compose up -d --build
+    chdir: "{{ ghosts_base_dir }}/{{ ghosts_compose_subdir }}"
+  register: ghosts_up
+  changed_when: "'Started' in ghosts_up.stderr or 'Created' in ghosts_up.stderr or 'Built' in ghosts_up.stderr or 'Recreated' in ghosts_up.stderr"
+
+# On a REUSED postgres volume the DB keeps its old password while the API expects
+# Scotty@@1! -> API 500s on every DB call. Force the DB user's password to match, then
+# restart the API. Idempotent (no-op when already correct).
+- name: Self-heal the Postgres 'ghosts' password to match the API
+  ansible.builtin.shell: |
+    docker compose exec -T ghosts-postgres psql -U ghosts -d ghosts -c "ALTER USER ghosts WITH PASSWORD '{{ ghosts_postgres_password }}';"
+  args:
+    chdir: "{{ ghosts_base_dir }}/{{ ghosts_compose_subdir }}"
+  register: ghosts_altpw
+  changed_when: "'ALTER ROLE' in ghosts_altpw.stdout"
+  retries: 10
+  delay: 6
+  until: ghosts_altpw.rc == 0
+
+- name: Restart the API so it reconnects with the correct DB password
+  ansible.builtin.command:
+    cmd: docker compose restart ghosts-api
+    chdir: "{{ ghosts_base_dir }}/{{ ghosts_compose_subdir }}"
+  changed_when: true
+
+- name: Wait for the GHOSTS API to answer (404 on /api is fine — Kestrel is up)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ ghosts_api_port }}/api/machines"
+    status_code: [200, 204, 301, 302, 404]
+  register: ghosts_api
+  until: ghosts_api.status in [200, 204, 301, 302, 404]
+  retries: 60
+  delay: 15
+
+- name: Wait for the GHOSTS management UI
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ ghosts_ui_port }}/"
+    status_code: [200, 301, 302]
+  register: ghosts_ui
+  until: ghosts_ui.status in [200, 301, 302]
+  retries: 40
+  delay: 15
+
+# GHOSTS seeds a sample inventory (fake *.atropia.mil / redcell.local hosts + NPCs). Remove
+# it so only real range machines show. npc_* child tables hold only demo rows at deploy
+# time, so TRUNCATE them (avoids the npcid/connectednpcid column naming) then delete the
+# seed npcs + machines. Each -c is its own txn; failed_when:false keeps the deploy going.
+- name: Purge the GHOSTS demo/seed inventory (fake machines + NPCs)
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - -i
+      - ghosts-postgres
+      - psql
+      - -U
+      - ghosts
+      - -d
+      - ghosts
+      - -c
+      - "TRUNCATE npc_social_connections, npc_beliefs, npc_preferences, npc_learning, npc_activity, npc_interactions;"
+      - -c
+      - "DELETE FROM npcs WHERE id::text LIKE 'b0000001-%';"
+      - -c
+      - "DELETE FROM machines WHERE id::text LIKE 'a0000001-%';"
+  when: ghosts_purge_demo_data | bool
+  register: ghosts_purge
+  changed_when: "'DELETE' in ghosts_purge.stdout or 'TRUNCATE' in ghosts_purge.stdout"
+  failed_when: false
+
+# ---------------------------------------------------------------------------------------
+# Reseed the GAKY traffic-generation content (n8n workflows + data tables + creds). A fresh
+# n8n is empty; these committed exports bring back the generators, incl. the active
+# "Timeline v2 (Model A) + comms". Idempotent + best-effort (a seeding hiccup must not fail
+# the whole deploy — verify in the n8n UI post-deploy). See files/restore-n8n-content.sh.
+# ---------------------------------------------------------------------------------------
+- name: Ensure the n8n seed dir exists
+  ansible.builtin.file:
+    path: "{{ ghosts_base_dir }}/gaky-n8n-seed"
+    state: directory
+    mode: "0755"
+  when: ghosts_seed_n8n | bool
+
+- name: Stage the n8n seed files + restore script
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ ghosts_base_dir }}/gaky-n8n-seed/{{ item }}"
+    mode: "0755"
+  loop:
+    - "{{ ghosts_n8n_workflows_file }}"
+    - "{{ ghosts_n8n_creds_file }}"
+    - "{{ ghosts_n8n_data_tables_file }}"
+    - restore-n8n-content.sh
+  when: ghosts_seed_n8n | bool
+
+- name: Reseed n8n workflows / data tables / credentials (idempotent, best-effort)
+  ansible.builtin.command:
+    cmd: bash "{{ ghosts_base_dir }}/gaky-n8n-seed/restore-n8n-content.sh"
+    chdir: "{{ ghosts_base_dir }}/gaky-n8n-seed"
+  environment:
+    CONTAINER: "{{ ghosts_n8n_container }}"
+    COMPOSE_DIR: "{{ ghosts_base_dir }}/{{ ghosts_compose_subdir }}"
+    FILES_DIR: "{{ ghosts_base_dir }}/gaky-n8n-seed"
+    WF_FILE: "{{ ghosts_n8n_workflows_file }}"
+    CRED_FILE: "{{ ghosts_n8n_creds_file }}"
+    DT_FILE: "{{ ghosts_n8n_data_tables_file }}"
+    ACTIVE_WF: "{{ ghosts_n8n_active_workflow }}"
+    GHOSTS_N8N_LLM_API_KEY: "{{ ghosts_n8n_llm_api_key }}"
+  register: ghosts_n8n_seed
+  changed_when: "'done.' in ghosts_n8n_seed.stdout"
+  failed_when: false
+  when: ghosts_seed_n8n | bool
+
+- name: n8n seed result (tail)
+  ansible.builtin.debug:
+    msg: "{{ (ghosts_n8n_seed.stdout_lines | default([]))[-15:] }}"
+  when: ghosts_seed_n8n | bool and ghosts_n8n_seed is defined
+
+# ---------------------------------------------------------------------------------------
+# Seed the NPC roster. A fresh postgres has NO NPCs, so the n8n "Timeline v2 (Model A) +
+# comms" workflow calls /api/npcs/list, gets [], and drives nothing. Recreate the 25
+# AD-persona NPCs from users.csv (rich + photo via /api/npcs/generateone) and project the
+# social-graph weights. Idempotent: only runs when the roster is empty. Best-effort.
+# ---------------------------------------------------------------------------------------
+- name: Check the current NPC roster
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ ghosts_api_port }}/api/npcs/list"
+    status_code: [200]
+    return_content: true
+  register: gaky_npc_list
+  failed_when: false
+  when: gaky_seed_npcs | bool
+
+- name: Decide whether to seed NPCs (only when the API answered 200 with an empty roster)
+  ansible.builtin.set_fact:
+    gaky_npc_roster_empty: >-
+      {{ (gaky_npc_list.status | default(0)) == 200 and (gaky_npc_list.json | default([]) | length) == 0 }}
+  when: gaky_seed_npcs | bool
+
+- name: Ensure the NPC seed dir exists
+  ansible.builtin.file:
+    path: "{{ ghosts_base_dir }}/gaky-npc-seed"
+    state: directory
+    mode: "0755"
+  when: gaky_seed_npcs | bool and (gaky_npc_roster_empty | default(false) | bool)
+
+- name: Stage the NPC import script + roster + social graph
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ ghosts_base_dir }}/gaky-npc-seed/{{ item }}"
+    mode: "0644"
+  loop:
+    - "{{ gaky_npc_import_script }}"
+    - "{{ gaky_npc_users_csv }}"
+    - "{{ gaky_npc_seed_file }}"
+    - "{{ gaky_npc_social_graph_sql }}"
+    - encode-npcs.py
+    - map-npcs-to-machines.sql
+  when: gaky_seed_npcs | bool and (gaky_npc_roster_empty | default(false) | bool)
+
+# GHOSTS_API override is MANDATORY — the script defaults to a stale old-range IP. USERS_CSV
+# points at the staged roster. The script is stdlib-only (no pip). Best-effort.
+- name: Seed the 25 AD-persona NPCs (rich + photo)
+  ansible.builtin.command:
+    cmd: python3 "{{ ghosts_base_dir }}/gaky-npc-seed/{{ gaky_npc_import_script }}"
+    chdir: "{{ ghosts_base_dir }}/gaky-npc-seed"
+  environment:
+    GHOSTS_API: "http://127.0.0.1:{{ ghosts_api_port }}"
+    USERS_CSV: "{{ ghosts_base_dir }}/gaky-npc-seed/{{ gaky_npc_users_csv }}"
+  register: gaky_npc_import
+  changed_when: "'Created' in (gaky_npc_import.stdout | default(''))"
+  failed_when: false
+  when: gaky_seed_npcs | bool and (gaky_npc_roster_empty | default(false) | bool)
+
+# The social graph is 156 UPDATEs on npc_social_connections keyed by the ORIGINAL roster's
+# NPC UUIDs. Freshly generated NPCs get NEW UUIDs, so most/all UPDATEs match 0 rows (a
+# harmless no-op) — the NPC CREATION above is what actually unblocks the workflow. Loaded
+# best-effort; to truly restore weights, re-project with relationship-gen against the new ids.
+- name: Project the GAKY social-graph connection weights (best-effort; no-op if NPC ids differ)
+  ansible.builtin.shell: >
+    docker exec -i ghosts-postgres psql -U ghosts -d ghosts
+    < "{{ ghosts_base_dir }}/gaky-npc-seed/{{ gaky_npc_social_graph_sql }}"
+  register: gaky_npc_graph
+  changed_when: "'UPDATE' in (gaky_npc_graph.stdout | default(''))"
+  failed_when: false
+  when: gaky_seed_npcs | bool and (gaky_npc_roster_empty | default(false) | bool)
+
+# import-ad-npcs.py only stamps identity. The Timeline v2 workflow also needs each NPC's
+# persona ATTRIBUTES (job_role/department/seniority/expertise/contacts) and a non-empty
+# KNOWLEDGE ledger — without them the workflow has no context and stalls. encode-npcs.py
+# fills both from users.csv. Runs on every deploy (not just when the roster was empty) so an
+# already-seeded-but-unencoded roster still gets fixed; it overwrites attributes and only tops
+# up knowledge when the ledger is short, so it is safe to re-run.
+- name: Encode NPC attributes + seed the knowledge ledger (unsticks the n8n workflow)
+  ansible.builtin.command:
+    cmd: python3 "{{ ghosts_base_dir }}/gaky-npc-seed/encode-npcs.py"
+    chdir: "{{ ghosts_base_dir }}/gaky-npc-seed"
+  environment:
+    GHOSTS_API: "http://127.0.0.1:{{ ghosts_api_port }}"
+    USERS_CSV: "{{ ghosts_base_dir }}/gaky-npc-seed/{{ gaky_npc_users_csv }}"
+    PG_CONTAINER: ghosts-postgres
+  register: gaky_npc_encode
+  changed_when: "'attributes written' in (gaky_npc_encode.stdout | default(''))"
+  failed_when: false
+  when: gaky_seed_npcs | bool
+
+# Link NPCs to their autologon workstation so the workflow can target a machine. Only matches
+# machines that have already registered (clients up), so it is best-effort here and should be
+# re-run once all GHOSTS clients have checked in (see map-npcs-to-machines.sql).
+- name: Link NPCs to their machines (best-effort; re-run after all clients register)
+  ansible.builtin.shell: >
+    docker exec -i ghosts-postgres psql -U ghosts -d ghosts
+    < "{{ ghosts_base_dir }}/gaky-npc-seed/map-npcs-to-machines.sql"
+  register: gaky_npc_map
+  changed_when: "'UPDATE' in (gaky_npc_map.stdout | default(''))"
+  failed_when: false
+  when: gaky_seed_npcs | bool
+
+- name: NPC seed result (tail)
+  ansible.builtin.debug:
+    msg: "{{ (gaky_npc_import.stdout_lines | default([]))[-8:] }}"
+  when: gaky_seed_npcs | bool and (gaky_npc_roster_empty | default(false) | bool) and gaky_npc_import is defined
+
+- name: Show where the GHOSTS server lives
+  ansible.builtin.debug:
+    msg: >-
+      GHOSTS UI: http://{{ ansible_default_ipv4.address }}:{{ ghosts_ui_port }} .
+      API/Swagger: http://{{ ansible_default_ipv4.address }}:{{ ghosts_api_port }}/ .
+      Grafana: http://{{ ansible_default_ipv4.address }}:{{ ghosts_grafana_port }} .
+      n8n: http://{{ ansible_default_ipv4.address }}:{{ ghosts_n8n_port }} .
+      Point agents at ghosts_api_url = http://{{ ansible_default_ipv4.address }}:{{ ghosts_api_port }}/api

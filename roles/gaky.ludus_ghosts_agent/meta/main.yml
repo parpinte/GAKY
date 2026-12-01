@@ -1,0 +1,24 @@
+---
+galaxy_info:
+  role_name: ludus_ghosts_agent
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Installs the CMU SEI GHOSTS client on WORKSTATIONS (Windows full client, Linux
+    Universal client) and points it at the GHOSTS API server. Intended for user
+    workstations, not servers. Clients self-register to the API on first connect.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Windows
+      versions:
+        - all
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - ghosts
+    - npc
+    - agent
+    - ludus
+dependencies: []

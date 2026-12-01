@@ -1,0 +1,22 @@
+---
+galaxy_info:
+  role_name: ludus_suricata
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Install and configure Suricata IDS on a Debian SOC box. Sniffs a monitor
+    interface (fed by a Proxmox host-side port mirror), loads ET Open rules,
+    writes eve.json, and installs EveBox as a local alert viewer. Ship eve.json
+    to ELK with gaky.filebeat (log_profile: nids).
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - suricata
+    - ids
+    - soc
+    - ludus
+dependencies: []

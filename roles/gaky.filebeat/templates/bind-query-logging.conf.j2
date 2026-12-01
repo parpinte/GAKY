@@ -1,0 +1,13 @@
+// Managed by gaky.filebeat (dns_server profile) - enables BIND9 query logging
+// so Filebeat's bind_query input has something to collect.
+logging {
+    channel gaky_query_log {
+        file "{{ filebeat_bind_query_log }}" versions 3 size 20m;
+        severity info;
+        print-time yes;
+        print-category yes;
+        print-severity yes;
+    };
+    category queries { gaky_query_log; };
+    category default { gaky_query_log; };
+};

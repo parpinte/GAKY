@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block body %}
+{% if not p %}<p>Product not found.</p>{% else %}
+<div class="product">
+  <img class="pimg" src="{{ url_for('static', filename='img/' ~ (p.image or 'placeholder.png')) }}"
+       alt="{{ p.name }}"
+       onerror="this.src='{{ url_for('static', filename='img/placeholder.png') }}'">
+  <div class="info">
+    <div class="cat">{{ p.category }}</div>
+    <h1>{{ p.name }}</h1>
+    <div class="sku">{{ p.sku }}</div>
+    <p>{{ p.description }}</p>
+    <div class="pr big">€{{ p.price|money }}</div>
+    <div class="muted">In stock: {{ p.stock }}</div>
+    <form method="post" action="{{ url_for('storefront.cart_add') }}">
+      <input type="hidden" name="pid" value="{{ p.id }}">
+      <input type="number" name="qty" value="1" min="1">
+      <button>Add to cart</button>
+    </form>
+  </div>
+</div>
+<h2>Reviews</h2>
+{% for r in reviews %}
+  <div class="review"><strong>{{ r.author }}</strong>: {{ r.body | safe }}</div>  {# stored XSS sink #}
+{% else %}
+  <p class="muted">No reviews yet — be the first.</p>
+{% endfor %}
+<form method="post" action="{{ url_for('storefront.add_review', pid=p.id) }}" class="reviewform">
+  <textarea name="body" placeholder="Write a review…"></textarea>
+  <button>Post review</button>
+</form>
+{% endif %}
+{% endblock %}

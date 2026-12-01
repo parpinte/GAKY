@@ -1,0 +1,22 @@
+---
+galaxy_info:
+  role_name: ludus_gitea
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Self-hosted Gitea (native binary + SQLite + systemd) for the DEV department.
+    Headless config, seeds an admin, the dev-team accounts, and a few project repos
+    so the box looks like a real internal code-hosting server. Architecture only —
+    no commit/push traffic is generated.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - gitea
+    - git
+    - dev
+    - ludus
+dependencies: []

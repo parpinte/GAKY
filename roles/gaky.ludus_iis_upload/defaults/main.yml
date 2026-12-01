@@ -1,0 +1,7 @@
+---
+# Vulnerable IIS file-upload on mfg-mes01 (castelblack-style). Landing = static GOAD
+# SAMPLE PAGE; /upload.aspx saves into the script-executable uploads dir -> web shell RCE.
+# The share_name var is used only to KEEP the SMB-to-webroot share absent (upload RCE only).
+iis_upload_webroot: 'C:\inetpub\wwwroot'
+iis_upload_dir: 'C:\inetpub\wwwroot\uploads'
+iis_upload_share_name: 'www'

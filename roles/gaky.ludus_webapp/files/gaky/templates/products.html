@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Catalog</h1>
+<div class="grid">
+  {% for p in products %}
+  <a class="card" href="{{ url_for('storefront.product', pid=p.id) }}">
+    <img class="thumb" src="{{ url_for('static', filename='img/' ~ (p.image or 'placeholder.png')) }}"
+         alt="{{ p.name }}" loading="lazy"
+         onerror="this.src='{{ url_for('static', filename='img/placeholder.png') }}'">
+    <div class="cat">{{ p.category }}</div>
+    <div class="cn">{{ p.name }}</div>
+    <div class="sku">{{ p.sku }}</div>
+    <div class="pr">€{{ p.price|money }}</div>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

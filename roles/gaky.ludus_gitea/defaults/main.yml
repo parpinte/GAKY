@@ -1,0 +1,36 @@
+---
+# gaky.ludus_gitea — self-hosted Gitea for the DEV department (native binary + SQLite,
+# no Docker; light enough for a 2-4 GB box). Seeds an admin, the dev-team accounts, and a
+# few project repos so the box looks like a real internal code-hosting server. NO commit/
+# push traffic is generated here — this role only prepares the architecture.
+
+gitea_version: "1.26.1"
+gitea_bin: /usr/local/bin/gitea
+gitea_config: /etc/gitea/app.ini
+gitea_work_dir: /var/lib/gitea
+
+# Public name (DNS record git.gaky.eu is added in gaky.ludus_dns → this box).
+gitea_domain: "git.gaky.eu"
+gitea_http_port: 3000
+gitea_root_url: "http://{{ gitea_domain }}:{{ gitea_http_port }}/"
+
+# Admin console account.
+gitea_admin_user: "gitadmin"
+gitea_admin_password: "Gitea@GAKY2026!"
+gitea_admin_email: "gitadmin@gaky.eu"
+
+# Dev-team local accounts (same roster/passwords as the AD dev users, per deploy-gitea).
+gitea_dev_users:
+  - { username: apetrov, password: "Vd2&Rq7zLp9c", email: "apetrov@gaky.eu", fullname: "Alex Petrov" }
+  - { username: psharma, password: "Tm6!Wb3xKn8r", email: "psharma@gaky.eu", fullname: "Priya Sharma" }
+  - { username: lmoreau, password: "gaky123",      email: "lmoreau@gaky.eu", fullname: "Lucas Moreau" }
+  - { username: ikacem,  password: "Zk9$Ht4vRm2p", email: "ikacem@gaky.eu",  fullname: "Ines Kacem" }
+  - { username: jberg,   password: "Qn5#Lc8yWt6b", email: "jberg@gaky.eu",   fullname: "Jonas Berg" }
+
+# Seed project repos (auto-init gives a README so they're browsable). owner = a dev user.
+gitea_seed_repos:
+  - { owner: apetrov, name: "gaky-storefront",  description: "GAKY Furnishings B2B storefront (Flask)", private: false }
+  - { owner: psharma, name: "gaky-erp-connector", description: "Integration to the Mobilia ERP", private: true }
+  - { owner: lmoreau, name: "gaky-infra",       description: "Ansible + deployment scripts", private: true }
+  - { owner: ikacem,  name: "mes-dashboards",   description: "Tunis plant MES dashboards", private: false }
+  - { owner: jberg,   name: "gaky-mobile-app",  description: "GAKY catalogue mobile app", private: false }

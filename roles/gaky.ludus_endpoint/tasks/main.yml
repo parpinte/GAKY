@@ -1,0 +1,60 @@
+---
+# Runs on each domain-joined Windows member (depends on gaky.ludus_ad so the
+# domain groups already exist). The "{{ gaky_netbios }}\\{{ item }}" form yields
+# GAKY\GroupName after YAML unescaping - no regex, so no backslash-escaping issues.
+
+- name: Add domain groups to the local Administrators group
+  ansible.windows.win_group_membership:
+    name: Administrators
+    members:
+      - "{{ gaky_netbios }}\\{{ item }}"
+    state: present
+  loop: "{{ gaky_local_admin_groups }}"
+  when: gaky_local_admin_groups | length > 0
+
+- name: Deny interactive / network / RDP logon for isolated departments
+  ansible.windows.win_user_right:
+    name: "{{ item.0 }}"
+    users:
+      - "{{ gaky_netbios }}\\{{ item.1 }}"
+    action: add
+  loop: "{{ ['SeDenyInteractiveLogonRight', 'SeDenyNetworkLogonRight', 'SeDenyRemoteInteractiveLogonRight'] | product(gaky_deny_logon_groups) | list }}"
+  loop_control:
+    label: "{{ item.1 }} -> {{ item.0 }}"
+  when: gaky_deny_logon_groups | length > 0
+
+# Logon allowlist, done in two steps so we reuse the SAME proven "{{ gaky_netbios }}\\{{ item }}"
+# form as the deny task above (backslash is literal YAML text outside {{ }}, so it stays a single
+# backslash - building the list inside a Jinja expression doubled it to GAKY\\Group -> SID lookup failed).
+# Step 1 (action: set) RESETS the right to BUILTIN\Administrators only, dropping the Windows default
+# that grants BUILTIN\Users (all Domain Users). Step 2 (action: add) then adds each allowed dept group.
+- name: Reset interactive + RDP logon to Administrators only (drops the allow-all default)
+  ansible.windows.win_user_right:
+    name: "{{ item }}"
+    users:
+      - "BUILTIN\\Administrators"
+    action: set
+  loop:
+    - SeInteractiveLogonRight
+    - SeRemoteInteractiveLogonRight
+  when: gaky_allow_logon_groups | length > 0
+
+- name: Add each allowed department group to interactive + RDP logon
+  ansible.windows.win_user_right:
+    name: "{{ item.0 }}"
+    users:
+      - "{{ gaky_netbios }}\\{{ item.1 }}"
+    action: add
+  loop: "{{ ['SeInteractiveLogonRight', 'SeRemoteInteractiveLogonRight'] | product(gaky_allow_logon_groups) | list }}"
+  loop_control:
+    label: "{{ item.1 }} -> {{ item.0 }}"
+  when: gaky_allow_logon_groups | length > 0
+
+- name: Set the Belgian (AZERTY) keyboard for all users + the login screen
+  ansible.windows.win_shell: |
+    $list = New-WinUserLanguageList en-US
+    $list.Add("fr-BE")
+    Set-WinUserLanguageList $list -Force
+    Set-WinDefaultInputMethodOverride -InputTip "080C:0000080C"
+    try { Copy-UserInternationalSettingsToSystem -WelcomeScreen $true -NewUser $true } catch {}
+  changed_when: false

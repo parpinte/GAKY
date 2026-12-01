@@ -1,0 +1,20 @@
+client
+dev tun
+proto {{ vpn_proto }}
+remote {{ vpn_hostname }} {{ vpn_port }}
+resolv-retry infinite
+nobind
+persist-key
+persist-tun
+remote-cert-tls server
+auth-user-pass
+data-ciphers AES-256-GCM:AES-128-GCM
+verb 3
+key-direction 1
+
+<ca>
+{{ vpn_ca_cert }}
+</ca>
+<tls-auth>
+{{ vpn_ta_key }}
+</tls-auth>

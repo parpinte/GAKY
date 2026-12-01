@@ -1,0 +1,23 @@
+SamAccountName,FirstName,LastName,DisplayName,Title,Department,UPN,Email,OU_Path,Groups,Password
+m.khelifi,Mohamed,Khelifi,Mohamed Khelifi,IT Manager,IT,m.khelifi@corp.gaky.lab,mohamed.khelifi@gaky.com,"OU=IT,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_IT_Admins; Tier1_ServerAdmins,GakyP@ss2026!
+s.gharbi,Sofien,Gharbi,Sofien Gharbi,Systems Administrator,IT,s.gharbi@corp.gaky.lab,sofien.gharbi@gaky.com,"OU=IT,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_IT_Admins,GakyP@ss2026!
+a.bouazizi,Ahmed,Bouazizi,Ahmed Bouazizi,Help Desk Technician,IT,a.bouazizi@corp.gaky.lab,ahmed.bouazizi@gaky.com,"OU=IT,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_Helpdesk; Tier2_WksAdmins,GakyP@ss2026!
+i.chebbi,Ines,Chebbi,Ines Chebbi,Help Desk Technician,IT,i.chebbi@corp.gaky.lab,ines.chebbi@gaky.com,"OU=IT,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_Helpdesk,GakyP@ss2026!
+h.mansour,Hana,Mansour,Hana Mansour,HR Manager,HR,h.mansour@corp.gaky.lab,hana.mansour@gaky.com,"OU=HR,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_HR,GakyP@ss2026!
+s.trabelsi,Sami,Trabelsi,Sami Trabelsi,HR Officer,HR,s.trabelsi@corp.gaky.lab,sami.trabelsi@gaky.com,"OU=HR,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_HR,GakyP@ss2026!
+n.bensalah,Nadia,Ben Salah,Nadia Ben Salah,Recruiter,HR,n.bensalah@corp.gaky.lab,nadia.bensalah@gaky.com,"OU=HR,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_HR,GakyP@ss2026!
+r.jaziri,Rania,Jaziri,Rania Jaziri,HR Assistant,HR,r.jaziri@corp.gaky.lab,rania.jaziri@gaky.com,"OU=HR,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_HR,GakyP@ss2026!
+f.gharbi,Fatma,Gharbi,Fatma Gharbi,Finance Manager,Finance,f.gharbi@corp.gaky.lab,fatma.gharbi@gaky.com,"OU=Finance,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_Finance,GakyP@ss2026!
+k.said,Karim,Said,Karim Said,Accountant,Finance,k.said@corp.gaky.lab,karim.said@gaky.com,"OU=Finance,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_Finance,GakyP@ss2026!
+y.hamdi,Yassine,Hamdi,Yassine Hamdi,Financial Analyst,Finance,y.hamdi@corp.gaky.lab,yassine.hamdi@gaky.com,"OU=Finance,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_Finance,GakyP@ss2026!
+l.ayari,Leila,Ayari,Leila Ayari,Payroll Officer,Finance,l.ayari@corp.gaky.lab,leila.ayari@gaky.com,"OU=Finance,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_Finance,GakyP@ss2026!
+m.ouni,Mehdi,Ouni,Mehdi Ouni,Internal Auditor,Finance,m.ouni@corp.gaky.lab,mehdi.ouni@gaky.com,"OU=Finance,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_Finance,GakyP@ss2026!
+d.benali,Dhia,Ben Ali,Dhia Ben Ali,Development Team Lead,Dev,d.benali@corp.gaky.lab,dhia.benali@gaky.com,"OU=Dev,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_Dev,GakyP@ss2026!
+j.verbeke,Jonas,Verbeke,Jonas Verbeke,Software Developer,Dev,j.verbeke@corp.gaky.lab,jonas.verbeke@gaky.com,"OU=Dev,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_Dev,GakyP@ss2026!
+o.nasri,Oussama,Nasri,Oussama Nasri,Backend Developer,Dev,o.nasri@corp.gaky.lab,oussama.nasri@gaky.com,"OU=Dev,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_Dev,GakyP@ss2026!
+e.karray,Emna,Karray,Emna Karray,Frontend Developer,Dev,e.karray@corp.gaky.lab,emna.karray@gaky.com,"OU=Dev,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_Dev,GakyP@ss2026!
+b.zouari,Bilel,Zouari,Bilel Zouari,DevOps Engineer,Dev,b.zouari@corp.gaky.lab,bilel.zouari@gaky.com,"OU=Dev,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_Dev,GakyP@ss2026!
+s.mejri,Sarra,Mejri,Sarra Mejri,QA Engineer,Dev,s.mejri@corp.gaky.lab,sarra.mejri@gaky.com,"OU=Dev,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_Dev,GakyP@ss2026!
+a.sassi,Aymen,Sassi,Aymen Sassi,SOC Analyst,SOC,a.sassi@corp.gaky.lab,aymen.sassi@gaky.com,"OU=SOC,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_SOC_Analysts,GakyP@ss2026!
+w.khemiri,Wael,Khemiri,Wael Khemiri,SOC Analyst,SOC,w.khemiri@corp.gaky.lab,wael.khemiri@gaky.com,"OU=SOC,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_SOC_Analysts,GakyP@ss2026!
+m.dridi,Mariem,Dridi,Mariem Dridi,SOC Lead,SOC,m.dridi@corp.gaky.lab,mariem.dridi@gaky.com,"OU=SOC,OU=Users,OU=GAKY,DC=corp,DC=gaky,DC=lab",GG_SOC_Admins,GakyP@ss2026!

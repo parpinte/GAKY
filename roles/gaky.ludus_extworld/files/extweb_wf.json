@@ -1,0 +1,135 @@
+[
+ {
+  "id": "EXTWEBsim01",
+  "name": "External Web Shoppers (customers on web.gaky.eu)",
+  "nodes": [
+   {
+    "parameters": {},
+    "id": "Manual_Trigger",
+    "name": "Manual Trigger",
+    "type": "n8n-nodes-base.manualTrigger",
+    "typeVersion": 1,
+    "position": [
+     -500,
+     -40
+    ]
+   },
+   {
+    "parameters": {
+     "rule": {
+      "interval": [
+       {
+        "field": "minutes",
+        "minutesInterval": 10
+       }
+      ]
+     }
+    },
+    "id": "Schedule_Trigger",
+    "name": "Schedule Trigger",
+    "type": "n8n-nodes-base.scheduleTrigger",
+    "typeVersion": 1.2,
+    "position": [
+     -500,
+     120
+    ]
+   },
+   {
+    "parameters": {
+     "url": "http://ghosts-api:5000/api/machines",
+     "options": {}
+    },
+    "id": "Get_Machines",
+    "name": "Get Machines",
+    "type": "n8n-nodes-base.httpRequest",
+    "typeVersion": 4.2,
+    "position": [
+     -280,
+     40
+    ]
+   },
+   {
+    "parameters": {
+     "jsCode": "// pick the live gaky-extworld machine (most recently reported) and a random external CUSTOMER,\n// then push a GHOSTS Bash timeline that runs a full shopping session on web.gaky.eu.\nconst machines=$('Get Machines').all().map(i=>i.json);\nconst exts=machines.filter(m=>/extworld/i.test((m.name||m.host||'')))\n  .sort((a,b)=>String(b.lastReportedUtc||'').localeCompare(String(a.lastReportedUtc||'')));\nif(!exts.length){ return []; }\nconst machineId=exts[0].id;\nconst now=new Date(); const h=now.getHours(); const wd=now.getDay(); const weekend=(wd===0||wd===6);\nlet pr; if(weekend){pr=0.10;} else if(h>=8&&h<18){pr=1.0;} else if((h>=6&&h<8)||(h>=18&&h<21)){pr=0.35;} else {pr=0.08;}\nif(Math.random()>pr){ return []; }   // business-hours shaping: quiet nights + weekends\n\n// shopper pool: B2B dealer/customer contacts (also NPCs) + individual retail customers (website-only)\nconst SHOPPERS=[\n {name:'Erik Lindqvist',email:'erik.lindqvist@nordic-oak.se'},\n {name:'Sofia Berg',email:'sofia.berg@nordic-oak.se'},\n {name:'Marie Dubois',email:'marie.dubois@brussels-interiors.be'},\n {name:'Giulia Ricci',email:'giulia.ricci@lazio-forniture.it'},\n {name:'Marco Bruno',email:'marco.bruno@lazio-forniture.it'},\n {name:'Thomas Claes',email:'t.claes@outlook.com'},\n {name:'Lena Vermeulen',email:'lena.vermeulen@gmail.com'},\n {name:'Paolo Greco',email:'paolo.greco@proton.me'},\n {name:'Ingrid Nilsson',email:'ingrid.nilsson@telia.se'},\n {name:'Karl Schmidt',email:'k.schmidt@web.de'},\n {name:'Fatima Zaoui',email:'fatima.zaoui@gmail.com'},\n {name:'Diederik Jansen',email:'d.jansen@ziggo.nl'},\n {name:'Chloe Martin',email:'chloe.martin@orange.fr'},\n {name:'Office Supplies Direct',email:'orders@officesuppliesdirect.co.uk'}\n];\nconst s=SHOPPERS[Math.floor(Math.random()*SHOPPERS.length)];\nconst nm=s.name.replace(/'/g,''); const em=s.email.replace(/'/g,'');\nconst VNETS=['81.2.69','212.185.1','90.0.0','84.80.0','79.0.0','81.228.0','91.176.0','91.152.0','105.0.0','197.210.0','41.226.1','72.21.1','24.0.0'];\nconst vip=VNETS[Math.floor(Math.random()*VNETS.length)]+'.'+(20+Math.floor(Math.random()*80));\nconst cmd=\"python3 /opt/gaky/gaky-shop.py '\"+nm+\"' '\"+em+\"' '\"+vip+\"'\";\nconst update={id:'00000000-0000-0000-0000-000000000000',status:'Run',timeLineHandlers:[{handlerType:'Bash',initial:'',utcTimeOn:'00:00:00',utcTimeOff:'24:00:00',handlerArgs:{},loop:false,timeLineEvents:[{command:cmd,commandArgs:[],delayAfter:0,delayBefore:0}]}]};\nreturn [{json:{machineId, summary:'[ExtShop] '+s.name+' ('+vip+') shopping on web.gaky.eu', requestBody:{machineId,type:'TimelinePartial',status:'Active',update}}}];"
+    },
+    "id": "Pick_Shopper",
+    "name": "Pick Shopper",
+    "type": "n8n-nodes-base.code",
+    "typeVersion": 2,
+    "position": [
+     -40,
+     40
+    ]
+   },
+   {
+    "parameters": {
+     "method": "POST",
+     "url": "http://ghosts-api:5000/api/timelines",
+     "sendBody": true,
+     "specifyBody": "json",
+     "jsonBody": "={{ JSON.stringify($json.requestBody) }}",
+     "options": {}
+    },
+    "id": "POST_Timeline",
+    "name": "POST Timeline",
+    "type": "n8n-nodes-base.httpRequest",
+    "typeVersion": 4.2,
+    "position": [
+     220,
+     40
+    ]
+   }
+  ],
+  "connections": {
+   "Manual Trigger": {
+    "main": [
+     [
+      {
+       "node": "Get Machines",
+       "type": "main",
+       "index": 0
+      }
+     ]
+    ]
+   },
+   "Schedule Trigger": {
+    "main": [
+     [
+      {
+       "node": "Get Machines",
+       "type": "main",
+       "index": 0
+      }
+     ]
+    ]
+   },
+   "Get Machines": {
+    "main": [
+     [
+      {
+       "node": "Pick Shopper",
+       "type": "main",
+       "index": 0
+      }
+     ]
+    ]
+   },
+   "Pick Shopper": {
+    "main": [
+     [
+      {
+       "node": "POST Timeline",
+       "type": "main",
+       "index": 0
+      }
+     ]
+    ]
+   }
+  },
+  "active": false,
+  "settings": {
+   "executionOrder": "v1"
+  },
+  "meta": {}
+ }
+]

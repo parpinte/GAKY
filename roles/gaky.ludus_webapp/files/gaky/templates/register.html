@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="formbox">
+  <h1>Create account</h1>
+  {% if error %}<pre class="err">{{ error }}</pre>{% endif %}
+  <form method="post" action="{{ url_for('auth.register') }}">
+    <label>Username <input name="username"></label>
+    <label>Email <input name="email"></label>
+    <label>Password <input type="password" name="password"></label>
+    <button>Register</button>
+  </form>
+</div>
+{% endblock %}

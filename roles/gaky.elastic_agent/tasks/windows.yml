@@ -1,0 +1,80 @@
+---
+- name: Fail if an unknown Windows log_profile was requested
+  ansible.builtin.assert:
+    that: log_profile in elastic_agent_win_profiles
+    fail_msg: "log_profile '{{ log_profile }}' is not a Windows profile: {{ elastic_agent_win_profiles.keys() | list }}"
+
+# ============================ Sysmon ============================
+- name: Install Sysmon (populates the Sysmon/Operational channel)
+  when: elastic_agent_install_sysmon | bool
+  block:
+    - name: Download Sysmon
+      ansible.windows.win_get_url:
+        url: "{{ elastic_agent_sysmon_zip_url }}"
+        dest: 'C:\Windows\Temp\Sysmon.zip'
+
+    - name: Extract Sysmon
+      ansible.windows.win_shell: "Expand-Archive -Path 'C:\\Windows\\Temp\\Sysmon.zip' -DestinationPath 'C:\\Windows\\Temp\\Sysmon' -Force"
+      args:
+        creates: 'C:\Windows\Temp\Sysmon\Sysmon64.exe'
+
+    - name: Download the Sysmon config
+      ansible.windows.win_get_url:
+        url: "{{ elastic_agent_sysmon_config_url }}"
+        dest: 'C:\Windows\Temp\sysmonconfig.xml'
+
+    - name: Check whether Sysmon is already installed
+      ansible.windows.win_service_info:
+        name: Sysmon64
+      register: ea_sysmon_info
+      failed_when: false
+
+    - name: Install Sysmon with the config
+      ansible.windows.win_shell: "C:\\Windows\\Temp\\Sysmon\\Sysmon64.exe -accepteula -i C:\\Windows\\Temp\\sysmonconfig.xml"
+      when: not (ea_sysmon_info.exists | default(false))
+
+# ============================ Elastic Agent (standalone) ============================
+- name: Download the Elastic Agent zip
+  ansible.windows.win_get_url:
+    url: "{{ elastic_agent_windows_zip_url }}"
+    dest: 'C:\Windows\Temp\elastic-agent.zip'
+
+- name: Extract the Elastic Agent
+  ansible.windows.win_shell: "Expand-Archive -Path 'C:\\Windows\\Temp\\elastic-agent.zip' -DestinationPath 'C:\\Windows\\Temp\\elastic-agent' -Force"
+  args:
+    creates: 'C:\Windows\Temp\elastic-agent\elastic-agent-{{ beats_version }}-windows-x86_64\elastic-agent.exe'
+
+- name: Check whether the Elastic Agent service exists
+  ansible.windows.win_service_info:
+    name: "Elastic Agent"
+  register: ea_svc_info
+  failed_when: false
+
+# `install -f` is non-interactive: copies files to C:\Program Files\Elastic\Agent
+# and registers the "Elastic Agent" service. Standalone (no --url/--enrollment-token).
+- name: Install the Elastic Agent as a service (standalone)
+  ansible.windows.win_shell: ".\\elastic-agent.exe install -f"
+  args:
+    chdir: 'C:\Windows\Temp\elastic-agent\elastic-agent-{{ beats_version }}-windows-x86_64'
+  when: not (ea_svc_info.exists | default(false))
+
+- name: Deploy the standalone agent config (profile {{ log_profile }})
+  ansible.windows.win_copy:
+    content: "{{ lookup('template', 'elastic-agent.yml.j2') }}"
+    dest: '{{ elastic_agent_windows_install_dir }}\elastic-agent.yml'
+  notify: restart elastic-agent windows
+
+- name: Ensure the Elastic Agent service starts at boot as LocalSystem (runs for ANY logged-in user)
+  ansible.windows.win_service:
+    name: "Elastic Agent"
+    start_mode: auto
+    username: LocalSystem       # machine-level service - independent of interactive login
+    state: started
+
+# Belt-and-braces: force automatic start + auto-restart on failure, so a crash or a
+# user switch (autologon persona, RDP, fast user switching) can never leave it stopped.
+- name: Harden the Elastic Agent service (auto start + restart on failure)
+  ansible.windows.win_shell: |
+    sc.exe config "Elastic Agent" start= auto
+    sc.exe failure "Elastic Agent" reset= 86400 actions= restart/30000/restart/30000/restart/60000
+  changed_when: false

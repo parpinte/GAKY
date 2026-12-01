@@ -1,0 +1,43 @@
+# Managed by gaky.ludus_files - single-container OpenCloud, deliberately insecure.
+services:
+  opencloud:
+    image: {{ opencloud_image }}:{{ opencloud_image_tag }}
+    container_name: opencloud
+    user: "1000:1000"
+    # the Ludus Debian template has AppArmor enabled in-kernel but no apparmor_parser,
+    # so Docker can't load its default profile - run unconfined (also on-theme: insecure)
+    security_opt:
+      - apparmor=unconfined
+    entrypoint: ["/bin/sh", "-c"]
+    # init writes a config with random secrets on first run (ignore error on re-runs), then serve
+    command: ["opencloud init || true; opencloud server"]
+    # The container must reach its own public URL (OC_URL) to verify OIDC tokens. Behind
+    # gaky.ludus_proxy that URL is https://files.gaky.eu (:443 = nginx on the HOST, not in
+    # this container), so 127.0.0.1 fails ("dial tcp 127.0.0.1:443: connection refused" ->
+    # login lands on OpenCloud's "Not logged in" page). Map the domain to the HOST gateway so
+    # the container hairpins through the host's nginx (:443) or the published :9200 (direct mode).
+    extra_hosts:
+      - "{{ opencloud_domain }}:host-gateway"
+    environment:
+      OC_URL: "{{ opencloud_public_url }}"
+      PROXY_HTTP_ADDR: "0.0.0.0:{{ opencloud_http_port }}"
+      # ---- transport: OpenCloud's IDP REQUIRES https, so we serve a self-signed cert
+      #      (still insecure: untrusted cert, no real PKI, plus everything below) ----
+      PROXY_TLS: "true"
+      OC_INSECURE: "true"
+      OC_LOG_LEVEL: "info"
+      # ---- weak identity / auth ----
+      IDM_ADMIN_PASSWORD: "{{ opencloud_admin_password }}"
+      IDM_CREATE_DEMO_USERS: "{{ opencloud_create_demo_users | string | lower }}"
+      PROXY_ENABLE_BASIC_AUTH: "{{ opencloud_enable_basic_auth | string | lower }}"
+      OC_PASSWORD_POLICY_DISABLED: "{{ opencloud_disable_password_policy | string | lower }}"
+      # ---- passwordless public sharing ----
+      OC_SHARING_PUBLIC_SHARE_MUST_HAVE_PASSWORD: "{{ 'false' if opencloud_public_shares_no_password else 'true' }}"
+      OC_SHARING_PUBLIC_WRITEABLE_SHARE_MUST_HAVE_PASSWORD: "false"
+      FRONTEND_CHECK_FOR_UPDATES: "false"
+    ports:
+      - "{{ opencloud_http_port }}:{{ opencloud_http_port }}"
+    volumes:
+      - {{ opencloud_base_dir }}/config:/etc/opencloud
+      - {{ opencloud_base_dir }}/data:/var/lib/opencloud
+    restart: always

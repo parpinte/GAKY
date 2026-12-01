@@ -1,0 +1,20 @@
+---
+galaxy_info:
+  role_name: ludus_child_domain
+  namespace: gaky
+  author: gaky (fork of badsectorlabs.ludus_windows_utils.ludus_child_domain)
+  description: Creates an AD child domain (microsoft.ad.domain_child) with a hardened parent-readiness gate + retry
+  license: AGPL-3.0-or-later
+  min_ansible_version: "2.14"
+  platforms:
+    - name: Windows
+      versions:
+        - 2019
+        - 2022
+  galaxy_tags:
+    - windows
+    - active_directory
+    - ludus
+    - child_domain
+
+dependencies: []

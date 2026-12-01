@@ -1,0 +1,20 @@
+---
+galaxy_info:
+  role_name: ludus_dns_conditional_forwarder
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Adds/updates a DNS conditional forwarder on a Windows DC so the AD forest can
+    resolve an external namespace (e.g. the FreeIPA realm). Needed for the AD↔IPA trust.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Windows
+      versions:
+        - all
+  galaxy_tags:
+    - dns
+    - active-directory
+    - freeipa
+    - ludus
+dependencies: []

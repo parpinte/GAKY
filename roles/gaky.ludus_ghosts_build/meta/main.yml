@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: ludus_ghosts_build
+  namespace: gaky
+  author: GAKY
+  description: >-
+    Build the patched (de-fingerprinted) GHOSTS Windows client from tag v9.0.0 on the
+    VS2022 build box (GK-BUILD01) and fetch ghosts.exe + ghosts.domain.dll to the control
+    node for gaky.ludus_ghosts_agent to deploy. Applies the Selenium driver-service pin
+    (kills the selenium-manager cmd.exe flood), cookies=1, and the Edge service fix.
+  min_ansible_version: "2.12"
+  platforms:
+    - name: Windows
+dependencies: []

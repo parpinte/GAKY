@@ -1,0 +1,41 @@
+---
+# Public + internal namespaces (kept separate from the gaky.lab AD domain)
+gaky_public_domain: gaky.eu
+gaky_soc_domain: soc.gaky.eu
+
+# Clients that get the "internal" view (see soc.gaky.eu + recursion).
+# Everything else falls through to the "external" view (public records only).
+gaky_internal_acls:
+  - "10.12.0.0/16"
+
+# Upstream resolver(s) used for recursion in the internal view (the DMZ router iface).
+gaky_forwarders:
+  - "10.12.20.254"
+
+# ---- Public zone gaky.eu (visible to everyone, incl. the "internet"/attacker) ----
+# name "@" is the apex. All IPs are on the DMZ (VLAN 20).
+gaky_public_a_records:
+  - { name: "@",     ip: "10.12.20.13" }   # apex -> web app
+  - { name: "www",   ip: "10.12.20.13" }   # web / DVWA (M07)
+  - { name: "web",   ip: "10.12.20.13" }   # web.gaky.eu -> GAKY Furnishings vuln app (M07)
+  - { name: "mail",  ip: "10.12.20.11" }   # mail (M05)
+  - { name: "vpn",   ip: "10.12.20.12" }   # vpn (M06)
+  - { name: "ns1",   ip: "10.12.20.14" }   # this nameserver (M08)
+  - { name: "files", ip: "10.12.20.15" }   # fileserver (M09)
+  - { name: "git",   ip: "10.12.30.13" }   # git.gaky.eu -> Gitea on GK-dev-share (M12, VLAN 30)
+
+gaky_public_mx: "mail.gaky.eu."
+
+# ---- Internal zone soc.gaky.eu (only the internal view can resolve these) ----
+# Friendly app names (kibana/siem/evebox) point at the box that runs the app; the box runs
+# gaky.ludus_proxy so https://<name>.soc.gaky.eu (no port) reaches the app. GHOSTS stays off DNS.
+gaky_soc_a_records:
+  - { name: "elastic",  ip: "10.12.50.16" }   # -> ELK box
+  - { name: "kibana",   ip: "10.12.50.16" }   # -> ELK box (Kibana)
+  - { name: "siem",     ip: "10.12.50.16" }   # -> ELK box (alias)
+  - { name: "wazuh",    ip: "10.12.50.18" }   # -> Wazuh box (dashboard)
+  - { name: "sensor",   ip: "10.12.50.17" }   # -> NSM sensor (Suricata + Zeek)
+  - { name: "suricata", ip: "10.12.50.17" }   # -> NSM sensor
+  - { name: "evebox",   ip: "10.12.50.17" }   # -> NSM sensor (EveBox)
+  - { name: "detect",   ip: "10.12.50.19" }   # -> detection / ML workbench
+  - { name: "iris",     ip: "10.12.50.19" }   # -> DFIR-IRIS ticketing (soc-detect)

@@ -1,0 +1,23 @@
+---
+galaxy_info:
+  role_name: ludus_vpn
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    DMZ remote-access VPN on vpn.gaky.eu: native OpenVPN (UDP 1194) with
+    username/password auth (no per-user certs). DELIBERATELY INSECURE: plaintext
+    credential store, no MFA, weak passwords. Credentials are seeded from the AD
+    roster so a cracked VPN password is also a domain password. Pushes routes to
+    the internal VLANs so a connected client reaches the corp network.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - vpn
+    - openvpn
+    - ludus
+    - vulnerable
+dependencies: []

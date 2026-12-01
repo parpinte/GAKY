@@ -1,0 +1,18 @@
+---
+galaxy_info:
+  role_name: ludus_dept_shares
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Per-domain department SMB shares on a DC: folder+share per department with AGDLP NTFS ACLs
+    (broken inheritance -> cross-dept denied), an Object-Access audit SACL (5140/5145/4663), a
+    group-aware NETLOGON logon script mapping H: to the caller's dept share, and scriptPath set on
+    each dept-group member. Domain-parameterized (derives FQDN/NetBIOS/DN via Get-ADDomain) so it
+    runs unchanged on DC01/DC02/DC03. Idempotent.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Windows
+      versions: [all]
+  galaxy_tags: [activedirectory, smb, shares, audit, netlogon, ludus]
+dependencies: []

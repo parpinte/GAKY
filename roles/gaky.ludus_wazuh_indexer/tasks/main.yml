@@ -1,0 +1,105 @@
+---
+- name: Install prerequisites
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - tar
+      - gnupg
+      - lsb-release
+    state: present
+    update_cache: true
+
+- name: Refresh the CA trust store
+  ansible.builtin.command: update-ca-certificates
+  changed_when: false
+
+- name: Create the install working directory
+  ansible.builtin.file:
+    path: "{{ wazuh_base_dir }}"
+    state: directory
+    mode: "0700"
+
+- name: Download the Wazuh installation assistant
+  ansible.builtin.get_url:
+    url: "https://packages.wazuh.com/{{ wazuh_version }}/wazuh-install.sh"
+    dest: "{{ wazuh_base_dir }}/wazuh-install.sh"
+    mode: "0750"
+
+- name: Write the multi-node cluster config (indexer + manager + dashboard)
+  ansible.builtin.copy:
+    dest: "{{ wazuh_base_dir }}/config.yml"
+    mode: "0640"
+    content: |
+      nodes:
+        indexer:
+          - name: {{ wazuh_indexer_node }}
+            ip: {{ wazuh_indexer_ip }}
+        server:
+          - name: {{ wazuh_server_node }}
+            ip: {{ wazuh_manager_ip }}
+        dashboard:
+          - name: {{ wazuh_dashboard_node }}
+            ip: {{ wazuh_manager_ip }}
+
+- name: Generate certificates and config files (once)
+  ansible.builtin.command: bash wazuh-install.sh --generate-config-files
+  args:
+    chdir: "{{ wazuh_base_dir }}"
+    creates: "{{ wazuh_base_dir }}/wazuh-install-files.tar"
+
+- name: Install the Wazuh indexer on this node
+  ansible.builtin.command: "bash wazuh-install.sh --wazuh-indexer {{ wazuh_indexer_node }}"
+  args:
+    chdir: "{{ wazuh_base_dir }}"
+    creates: /etc/wazuh-indexer/opensearch.yml
+
+- name: Ensure the wazuh-indexer service is running
+  ansible.builtin.service:
+    name: wazuh-indexer
+    state: started
+    enabled: true
+
+- name: Wait for the Wazuh indexer to be listening on 9200
+  ansible.builtin.wait_for:
+    host: "{{ wazuh_indexer_ip }}"
+    port: 9200
+    delay: 10
+    timeout: 300
+
+- name: Initialise the indexer security (applies internal users incl. kibanaserver)
+  ansible.builtin.command: bash wazuh-install.sh --start-cluster
+  args:
+    chdir: "{{ wazuh_base_dir }}"
+  register: wz_startcluster
+  changed_when: true
+  failed_when: >-
+    wz_startcluster.rc != 0 and
+    ('already' not in ((wz_startcluster.stdout | default('')) ~ (wz_startcluster.stderr | default('')) | lower))
+
+- name: Show the security-init result
+  ansible.builtin.debug:
+    var: wz_startcluster.stdout_lines
+
+- name: Confirm the indexer answers authenticated queries
+  ansible.builtin.uri:
+    url: "https://{{ wazuh_indexer_ip }}:9200/_cat/nodes"
+    validate_certs: false
+    status_code: [200, 401]
+  register: wz_idx_api
+  until: wz_idx_api.status in [200, 401]
+  retries: 30
+  delay: 10
+
+- name: Relay the cert bundle to the control node (so the manager/dashboard role can reuse it)
+  ansible.builtin.fetch:
+    src: "{{ wazuh_base_dir }}/wazuh-install-files.tar"
+    dest: /tmp/gaky-wazuh-install-files.tar
+    flat: true
+
+- name: Show where the generated credentials live
+  ansible.builtin.debug:
+    msg: >-
+      Indexer up on https://{{ wazuh_indexer_ip }}:9200 . Admin/dashboard passwords are in
+      {{ wazuh_base_dir }}/wazuh-install-files.tar (wazuh-passwords.txt):
+      sudo tar -O -xf {{ wazuh_base_dir }}/wazuh-install-files.tar wazuh-install-files/wazuh-passwords.txt

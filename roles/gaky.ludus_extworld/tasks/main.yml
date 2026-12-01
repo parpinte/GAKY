@@ -1,0 +1,217 @@
+---
+- name: Install Docker Engine (Debian repo) + prerequisites
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - ca-certificates
+      - curl
+      - python3
+    state: present
+    update_cache: true
+
+- name: Ensure Docker is running and enabled
+  ansible.builtin.systemd:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Ensure the Docker CLI-plugins directory exists
+  ansible.builtin.file:
+    path: /usr/local/lib/docker/cli-plugins
+    state: directory
+    mode: "0755"
+
+- name: Install Docker Compose v2 as a CLI plugin
+  ansible.builtin.get_url:
+    url: "https://github.com/docker/compose/releases/download/v2.29.7/docker-compose-linux-x86_64"
+    dest: /usr/local/lib/docker/cli-plugins/docker-compose
+    mode: "0755"
+
+- name: Create external-mail directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ extworld_base_dir }}"
+    - "{{ extworld_base_dir }}/dms/config"
+    - "{{ extworld_base_dir }}/dms/mail-data"
+    - "{{ extworld_base_dir }}/dms/mail-state"
+    - "{{ extworld_base_dir }}/dms/mail-logs"
+    - /opt/gaky
+    - /opt/gaky-inbox
+
+# Accept GAKY's replies: the external MTA must NOT reject gaky.eu as an unknown sender domain
+# (it can't resolve it), so drop reject_unknown_sender_domain. docker-mailserver appends this to
+# main.cf on container start. On-theme with the lab's deliberately-insecure mail.
+- name: Postfix main.cf override — accept replies from GAKY (no unknown-sender-domain reject)
+  ansible.builtin.copy:
+    dest: "{{ extworld_base_dir }}/dms/config/postfix-main.cf"
+    content: |
+      smtpd_sender_restrictions = permit_mynetworks, permit_sasl_authenticated, permit
+      smtpd_tls_security_level = may
+    mode: "0644"
+
+- name: Deploy the external-mail compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ extworld_base_dir }}/docker-compose.yml"
+    mode: "0644"
+
+- name: Pull and start the external mail stack
+  ansible.builtin.command:
+    cmd: docker compose up -d
+    chdir: "{{ extworld_base_dir }}"
+  register: extmail_up
+  changed_when: "'Started' in extmail_up.stderr or 'Created' in extmail_up.stderr or 'Recreated' in extmail_up.stderr"
+
+- name: Wait for Dovecot IMAP to be listening (ext mailserver ready)
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 143
+    delay: 10
+    timeout: 360
+
+- name: Read the company roster (on the control node)
+  community.general.read_csv:
+    path: "{{ role_path }}/files/{{ extworld_companies_csv }}"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: extworld_roster
+
+- name: Get the list of existing external mailboxes
+  ansible.builtin.command: docker exec extmailserver setup email list
+  register: ext_existing
+  changed_when: false
+  failed_when: false
+
+- name: Provision external company mailboxes (one per contact, skips existing)
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - extmailserver
+      - setup
+      - email
+      - add
+      - "{{ item.contact_local }}@{{ item.domain }}"
+      - "{{ extworld_mailbox_password }}"
+  loop: "{{ extworld_roster.list }}"
+  loop_control:
+    label: "{{ item.contact_local }}@{{ item.domain }} ({{ item.company }})"
+  when: (item.contact_local ~ '@' ~ item.domain) not in (ext_existing.stdout | default(''))
+  changed_when: true
+
+- name: Write the extworld sender/web config (GAKY inbound MX + storefront URL)
+  ansible.builtin.copy:
+    dest: /opt/gaky/extworld.conf
+    mode: "0644"
+    content: |
+      GAKY_MX={{ extworld_gaky_mx }}
+      GAKY_MX_PORT={{ extworld_gaky_mx_port }}
+      WEB_URL={{ extworld_web_url }}
+
+- name: Resolve the public storefront names to the web box (web.gaky.eu isn't on VLAN-98 DNS)
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    line: "{{ extworld_web_ip }} web.gaky.eu www.gaky.eu gaky.eu"
+    regexp: "web\\.gaky\\.eu"
+    state: present
+
+- name: Deploy the external sender helper (ext-sendmail.py)
+  ansible.builtin.copy:
+    src: ext-sendmail.py
+    dest: /opt/gaky/ext-sendmail.py
+    mode: "0755"
+
+- name: Deploy the external CUSTOMER shopping helper (gaky-shop.py)
+  ansible.builtin.copy:
+    src: gaky-shop.py
+    dest: /opt/gaky/gaky-shop.py
+    mode: "0755"
+
+# Register the external world as GHOSTS NPCs + company machines, with rich persona characters +
+# descriptions (mirrors how the internal employees are modelled). Idempotent + NON-destructive
+# (never deletes NPCs). The n8n "External World" workflow writes mail in each persona's voice.
+- name: Deploy the external NPC/persona loader + roster data
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/opt/gaky/{{ item }}"
+    mode: "0644"
+  loop:
+    - load-extworld-npcs.py
+    - external_personas.json
+  when: extworld_register_npcs | default(true) | bool
+
+- name: Register external NPCs + company machines in GHOSTS (idempotent)
+  ansible.builtin.command: "python3 /opt/gaky/load-extworld-npcs.py {{ extworld_ghosts_api }}"
+  register: extworld_npc_load
+  changed_when: "('+' ~ '0') not in (extworld_npc_load.stdout | default(''))"
+  failed_when: false
+  when: extworld_register_npcs | default(true) | bool
+
+- name: Deploy the inbox-reader helper (for company replies)
+  ansible.builtin.copy:
+    src: inbox_reader.py
+    dest: /opt/gaky-inbox/inbox_reader.py
+    mode: "0755"
+
+- name: Install the inbox-reader service (:8899, reads the ext maildirs)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/gaky-inbox-reader.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=GAKY external inbox-reader (:8899) for the External World reply flow
+      After=docker.service network.target
+
+      [Service]
+      Environment=GAKY_MAILROOT={{ extworld_base_dir }}/dms/mail-data
+      ExecStart=/usr/bin/python3 /opt/gaky-inbox/inbox_reader.py
+      Restart=always
+      RestartSec=5
+
+      [Install]
+      WantedBy=multi-user.target
+
+- name: Enable + start the inbox-reader
+  ansible.builtin.systemd:
+    name: gaky-inbox-reader.service
+    enabled: true
+    state: started
+    daemon_reload: true
+
+# ---- Rotating visible IPs: alias the public source IPs on the NIC (companies stable + visitors
+# rotating). The router forwards + routes them back (range-config router block + the routes service).
+- name: Deploy the source-IP alias script
+  ansible.builtin.copy:
+    src: extworld-ips.sh
+    dest: /opt/gaky/extworld-ips.sh
+    mode: "0755"
+  when: extworld_bind_source_ips | default(true) | bool
+
+- name: Install the source-IP alias service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/gaky-extworld-ips.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=GAKY extworld public source-IP aliases (rotating visible IPs)
+      After=network-online.target
+      Wants=network-online.target
+      [Service]
+      Type=oneshot
+      RemainAfterExit=true
+      ExecStart=/opt/gaky/extworld-ips.sh {{ extworld_ip_iface }}
+      [Install]
+      WantedBy=multi-user.target
+  when: extworld_bind_source_ips | default(true) | bool
+
+- name: Enable + start the source-IP alias service
+  ansible.builtin.systemd:
+    name: gaky-extworld-ips.service
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: extworld_bind_source_ips | default(true) | bool

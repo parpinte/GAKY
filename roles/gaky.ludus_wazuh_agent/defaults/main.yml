@@ -1,0 +1,10 @@
+---
+# The Wazuh manager the agent enrolls to (M13).
+wazuh_manager_ip: "10.12.50.18"
+
+# Package sources.
+wazuh_repo_major: "4.x"
+wazuh_agent_msi: "wazuh-agent-4.14.6-1.msi"  # Windows MSI (match the manager's version; bump the patch if the URL 404s)
+
+# Agent group on the manager (default is fine for the first test).
+wazuh_agent_group: "default"

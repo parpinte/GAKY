@@ -1,0 +1,16 @@
+---
+# One role, two OS paths. A VM is either Windows or Linux; its log_profile must
+# exist in the matching profile dictionary. Dispatch on the gathered OS family.
+
+- name: Dispatch to the Windows agent tasks
+  ansible.builtin.include_tasks: windows.yml
+  when: ansible_os_family == "Windows"
+
+- name: Dispatch to the Linux agent tasks
+  ansible.builtin.include_tasks: linux.yml
+  when: ansible_os_family != "Windows"
+
+# NOTE: the official integration packages (ingest pipelines + ECS mappings that the detection
+# rules depend on) are installed centrally by gaky.ludus_elk (elk_install_integrations), so they
+# exist BEFORE any agent ships and the logs-system.*/logs-windows.* data streams inherit the
+# integration templates. Nothing to install per-agent here.

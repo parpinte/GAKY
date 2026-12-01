@@ -1,0 +1,34 @@
+---
+# Mail domain + the server's FQDN (resolves to this box .11 via BIND; MX gaky.eu -> here)
+mail_domain: gaky.eu
+mail_hostname: mail.gaky.eu
+
+# Container images. Pin specific tags later for reproducibility; "latest" for the first test.
+mail_image: mailserver/docker-mailserver
+mail_image_tag: "latest"
+roundcube_image: roundcube/roundcubemail
+roundcube_image_tag: "latest"
+
+mail_base_dir: /opt/mailserver
+
+# Corp network(s) permitted to submit mail on 587 WITHOUT SASL auth (space-separated CIDRs).
+# Deliberately insecure (internal open relay) so the Outlook desktop app can send - see the
+# postfix overrides in tasks/main.yml. The whole range is internal; 587 is not exposed off-range.
+mail_internal_networks: "10.12.0.0/16"
+
+# Webmail (Roundcube) published port on the host -> browse http://mail.gaky.eu:{{ webmail_port }}
+webmail_port: 80
+
+# ---- External-world reply routing (gaky.ludus_extworld) --------------------------------------
+# So GAKY employees can REPLY to the outside companies, Postfix routes those company domains
+# straight to the external-world box (10.12.98.10) via a transport map — no public DNS needed.
+# Each entry: "<domain> smtp:[<extworld-ip>]:25". Keep in sync with gaky.ludus_extworld/companies.csv.
+mail_external_transport:
+  - "nordic-oak.se smtp:[10.12.98.10]:25"
+  - "brussels-interiors.be smtp:[10.12.98.10]:25"
+  - "lazio-forniture.it smtp:[10.12.98.10]:25"
+  - "deskpro-supplies.de smtp:[10.12.98.10]:25"
+  - "timberline-wood.fi smtp:[10.12.98.10]:25"
+  - "talentbridge-hr.eu smtp:[10.12.98.10]:25"
+  - "fiduciaire-ledoux.be smtp:[10.12.98.10]:25"
+  - "meridian-logistics.eu smtp:[10.12.98.10]:25"

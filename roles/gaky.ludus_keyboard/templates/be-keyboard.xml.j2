@@ -1,0 +1,13 @@
+<gs:GlobalizationServices xmlns:gs="urn:longhornGlobalizationUnattend">
+  <!-- Copy the Belgian input settings to the default (new) user + system accounts -->
+  <gs:UserList>
+    <gs:User UserID="Current" CopySettingsToDefaultUserAcct="true" CopySettingsToSystemAcct="true"/>
+  </gs:UserList>
+  <!-- Belgian French (AZERTY): language 080c, keyboard layout 0000080c -->
+  <gs:InputPreferences>
+    <gs:InputLanguageID Action="add" ID="080c:0000080c" Default="true"/>
+  </gs:InputPreferences>
+  <gs:LocationPreferences>
+    <gs:GeoID Value="21"/>
+  </gs:LocationPreferences>
+</gs:GlobalizationServices>

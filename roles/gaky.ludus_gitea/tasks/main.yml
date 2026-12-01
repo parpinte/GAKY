@@ -1,0 +1,224 @@
+---
+- name: Install git + prerequisites
+  ansible.builtin.apt:
+    # acl is required so Ansible can hand temp files to the unprivileged 'git' user
+    # (become_user: git) via setfacl — without it become fails with a chmod ACL error.
+    name: [git, wget, ca-certificates, acl]
+    state: present
+    update_cache: true
+
+- name: Create the git service user
+  ansible.builtin.user:
+    name: git
+    system: true
+    shell: /bin/bash
+    home: /home/git
+    create_home: true
+
+- name: Download the Gitea binary
+  ansible.builtin.get_url:
+    url: "https://dl.gitea.com/gitea/{{ gitea_version }}/gitea-{{ gitea_version }}-linux-amd64"
+    dest: "{{ gitea_bin }}"
+    mode: "0755"
+
+- name: Create Gitea directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: git
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ gitea_work_dir }}",         owner: git,  mode: "0750" }
+    - { path: "{{ gitea_work_dir }}/custom",  owner: git,  mode: "0750" }
+    - { path: "{{ gitea_work_dir }}/data",    owner: git,  mode: "0750" }
+    - { path: "{{ gitea_work_dir }}/log",     owner: git,  mode: "0750" }
+    - { path: /etc/gitea,                     owner: root, mode: "0770" }
+
+- name: Deploy the Gitea config (headless — skips the web wizard)
+  ansible.builtin.template:
+    src: app.ini.j2
+    dest: "{{ gitea_config }}"
+    owner: root
+    group: git
+    # group-writable: Gitea writes generated SECRET_KEY/INTERNAL_TOKEN/JWT secrets
+    # back into app.ini on first start; a read-only file makes it fail to boot.
+    mode: "0660"
+  register: gitea_ini
+
+- name: Deploy the Gitea systemd unit
+  ansible.builtin.template:
+    src: gitea.service.j2
+    dest: /etc/systemd/system/gitea.service
+    mode: "0644"
+  register: gitea_unit
+
+- name: Enable + start Gitea
+  ansible.builtin.systemd:
+    name: gitea
+    state: "{{ 'restarted' if (gitea_ini is changed or gitea_unit is changed) else 'started' }}"
+    enabled: true
+    daemon_reload: true
+
+- name: Diagnostic — recent gitea service logs (helps if it fails to start)
+  ansible.builtin.command: "journalctl -u gitea --no-pager -n 25"
+  register: gitea_journal
+  changed_when: false
+  failed_when: false
+
+- name: Show gitea service logs
+  ansible.builtin.debug:
+    var: gitea_journal.stdout_lines
+
+- name: Wait for Gitea to answer
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ gitea_http_port }}/api/healthz"
+    status_code: 200
+  register: gitea_health
+  until: gitea_health.status == 200
+  retries: 30
+  delay: 5
+
+# Run gitea CLI as the git user via `runuser` (as root) with argv — this avoids both
+# the become-unprivileged temp-file ACL problem AND shell quoting of special-char
+# passwords ($ # & !). argv passes each value as a literal token (no shell parsing).
+- name: Create the Gitea admin account
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - -u
+      - git
+      - --
+      - "{{ gitea_bin }}"
+      - admin
+      - user
+      - create
+      - --admin
+      - --username
+      - "{{ gitea_admin_user }}"
+      - --password
+      - "{{ gitea_admin_password }}"
+      - --email
+      - "{{ gitea_admin_email }}"
+      - --must-change-password=false
+      - --config
+      - "{{ gitea_config }}"
+  environment:
+    GITEA_WORK_DIR: "{{ gitea_work_dir }}"
+  become: true
+  register: gitea_admin_create
+  changed_when: "'successfully created' in (gitea_admin_create.stdout | default(''))"
+  failed_when: gitea_admin_create.rc != 0 and 'already exists' not in ((gitea_admin_create.stdout | default('')) ~ (gitea_admin_create.stderr | default('')))
+
+- name: Create the dev-team accounts
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - -u
+      - git
+      - --
+      - "{{ gitea_bin }}"
+      - admin
+      - user
+      - create
+      - --username
+      - "{{ item.username }}"
+      - --password
+      - "{{ item.password }}"
+      - --email
+      - "{{ item.email }}"
+      - --must-change-password=false
+      - --config
+      - "{{ gitea_config }}"
+  environment:
+    GITEA_WORK_DIR: "{{ gitea_work_dir }}"
+  become: true
+  loop: "{{ gitea_dev_users }}"
+  register: gitea_dev_create
+  changed_when: "'successfully created' in (gitea_dev_create.stdout | default(''))"
+  failed_when: gitea_dev_create.rc != 0 and 'already exists' not in ((gitea_dev_create.stdout | default('')) ~ (gitea_dev_create.stderr | default('')))
+
+# One admin token drives the repo-seeding API. If it already exists (re-run), we skip
+# seeding rather than trying to recover the secret — the repos were made the first time.
+- name: Generate an admin API token for repo seeding
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - -u
+      - git
+      - --
+      - "{{ gitea_bin }}"
+      - admin
+      - user
+      - generate-access-token
+      - --username
+      - "{{ gitea_admin_user }}"
+      - --token-name
+      - gaky-seed
+      - --scopes
+      - write:admin,write:repository
+      - --raw
+      - --config
+      - "{{ gitea_config }}"
+  environment:
+    GITEA_WORK_DIR: "{{ gitea_work_dir }}"
+  become: true
+  register: gitea_token
+  changed_when: gitea_token.rc == 0
+  failed_when: false
+
+- name: Seed project repositories (auto-init so they're browsable)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ gitea_http_port }}/api/v1/admin/users/{{ item.owner }}/repos"
+    method: POST
+    headers:
+      Authorization: "token {{ gitea_token.stdout | trim }}"
+      Content-Type: "application/json"
+    body_format: json
+    body:
+      name: "{{ item.name }}"
+      description: "{{ item.description }}"
+      private: "{{ item.private }}"
+      auto_init: true
+      default_branch: main
+    status_code: [201, 409, 422]
+  loop: "{{ gitea_seed_repos }}"
+  when: gitea_token.rc == 0 and (gitea_token.stdout | trim | length) > 0
+  failed_when: false
+
+# ---- Ship Gitea's router log to the SIEM (SOC telemetry) ------------------------------------
+# Gitea logs every git HTTP request (incl. POST .../git-receive-pack = a push) to
+# {{ gitea_work_dir }}/log/gitea.log. The box's Elastic Agent (system integration) already
+# ships /var/log/syslog, so we forward new Gitea log lines into syslog via `logger -t
+# gitea-router`. Pushes then land in ELK as system.syslog (message contains "git-receive-pack"
+# with the client IP + repo), giving server-side evidence of code pushes — the only telemetry
+# for the Linux dev boxes, which have no process-exec capture. See the dataset-realism audit.
+- name: Install the Gitea-log->syslog forwarder service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/gitea-log-forward.service
+    content: |
+      [Unit]
+      Description=Forward Gitea router log to syslog (SOC telemetry)
+      After=gitea.service network.target
+
+      [Service]
+      ExecStart=/bin/sh -c 'tail -n0 -F {{ gitea_work_dir }}/log/gitea.log | while IFS= read -r l; do logger -t gitea-router -- "$l"; done'
+      Restart=always
+      RestartSec=5
+
+      [Install]
+      WantedBy=multi-user.target
+    mode: "0644"
+
+- name: Enable + start the Gitea-log forwarder
+  ansible.builtin.systemd:
+    name: gitea-log-forward.service
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Show where Gitea lives
+  ansible.builtin.debug:
+    msg: >-
+      Gitea up: {{ gitea_root_url }} (admin {{ gitea_admin_user }} / {{ gitea_admin_password }}).
+      Dev logins: {{ gitea_dev_users | map(attribute='username') | list }}.

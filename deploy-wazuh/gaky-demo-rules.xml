@@ -1,0 +1,145 @@
+<!--
+  GAKY demo attack-narrative — Wazuh custom rules (host / Windows layer).
+  Deploy: copy into /var/ossec/etc/rules/ on the Wazuh manager (GK-soc-1, 10.12.40.11), e.g.
+      scp gaky-demo-rules.xml root@10.12.40.11:/var/ossec/etc/rules/
+      systemctl restart wazuh-manager
+  Local rule ids use the 100000+ range (reserved for user rules). Malicious = level 12-14,
+  benign look-alikes = level 3-5 so they alert but rank below the real chain.
+  These pair 1:1 with the Elastic rules in gaky-demo-scenario-rules.ndjson — same host behaviour,
+  benign counterpart on legitimate actors, so single-alert triage is ambiguous and only
+  cross-stage correlation separates the attack. Field names follow Wazuh's Windows eventchannel
+  decoding (win.eventdata.*, win.system.eventID); tune to your agent's decoders if a field misses.
+-->
+<group name="gaky,attack-narrative,windows,">
+
+  <!-- ============ ATTACKER (host) ============ -->
+
+  <!-- Mythic apollo implant executed (Sysmon process create) -->
+  <rule id="100201" level="14">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.originalFileName" type="pcre2">(?i)apollo\.exe</field>
+    <description>GAKY-ATK-14 Mythic apollo C2 implant executed</description>
+    <mitre><id>T1059</id><id>T1071</id></mitre>
+    <group>gaky_atk,stage_exec,c2,</group>
+  </rule>
+  <rule id="100202" level="12">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\\\(apollo|apollo_svc|apollo \(1\))\.exe$</field>
+    <description>GAKY-ATK-14b apollo implant image executed (path match)</description>
+    <group>gaky_atk,stage_exec,c2,</group>
+  </rule>
+
+  <!-- GodPotato SeImpersonate abuse (process create / assembly exec) -->
+  <rule id="100203" level="14">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)GodPotato</field>
+    <description>GAKY-ATK-15 GodPotato SeImpersonatePrivilege abuse (privesc to SYSTEM)</description>
+    <mitre><id>T1134</id></mitre>
+    <group>gaky_atk,stage_persist,privesc,</group>
+  </rule>
+
+  <!-- Malicious service creation: sc.exe create with binary in a user-writable path -->
+  <rule id="100204" level="14">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)sc(\.exe)?\s+create\s.*binpath.*(\\\\Users\\\\Public\\\\|\\\\Windows\\\\Temp\\\\).*(apollo|\.exe)</field>
+    <description>GAKY-ATK-16 Service created pointing to a payload in Users\Public or Windows\Temp</description>
+    <mitre><id>T1543.003</id></mitre>
+    <group>gaky_atk,stage_persist,</group>
+  </rule>
+  <!-- Service installed event (Security 4697 / System 7045) with ImagePath in Public/Temp -->
+  <rule id="100205" level="13">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID" type="pcre2">^(7045|4697)$</field>
+    <field name="win.eventdata.imagePath" type="pcre2">(?i)(\\\\Users\\\\Public\\\\|\\\\Windows\\\\Temp\\\\).*\.exe</field>
+    <description>GAKY-ATK-16b New Windows service with binary in a user-writable path</description>
+    <mitre><id>T1543.003</id></mitre>
+    <group>gaky_atk,stage_persist,</group>
+  </rule>
+
+  <!-- mimikatz download / execution -->
+  <rule id="100206" level="14">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\\\mimikatz(\.exe)?</field>
+    <description>GAKY-ATK-17 mimikatz executed</description>
+    <mitre><id>T1003</id></mitre>
+    <group>gaky_atk,stage_cred,</group>
+  </rule>
+  <rule id="100207" level="14">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)lsadump::dcsync|lsadump::lsa|sekurlsa::</field>
+    <description>GAKY-ATK-17b mimikatz dcsync/lsadump command line</description>
+    <mitre><id>T1003.006</id></mitre>
+    <group>gaky_atk,stage_cred,</group>
+  </rule>
+
+  <!-- Rubeus kerberoast / asreproast -->
+  <rule id="100208" level="13">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(Rubeus|kerberoast|asreproast)</field>
+    <description>GAKY-ATK-18 Rubeus Kerberoast/AS-REP roast</description>
+    <mitre><id>T1558.003</id></mitre>
+    <group>gaky_atk,stage_cred,</group>
+  </rule>
+
+  <!-- PowerView / PowerUp domain + privesc enumeration (PowerShell 4104 script block) -->
+  <rule id="100209" level="9">
+    <if_group>windows</if_group>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)(PowerView|Get-Domain(User|Computer|Group)|Invoke-AllChecks|PowerUp|harmj0y)</field>
+    <description>GAKY-ATK-19 PowerView/PowerUp AD + privesc enumeration</description>
+    <mitre><id>T1087</id><id>T1046</id></mitre>
+    <group>gaky_atk,stage_discovery,</group>
+  </rule>
+
+  <!-- nmap present / executed on a server (pivot scan host) -->
+  <rule id="100210" level="8">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\\\nmap\.exe</field>
+    <description>GAKY-ATK-09h nmap executed on an internal host</description>
+    <mitre><id>T1046</id></mitre>
+    <group>gaky_atk,stage_discovery,</group>
+  </rule>
+
+  <!-- ============ BENIGN LOOK-ALIKES (host) ============ -->
+
+  <!-- Legit software/updater installing a service (same 'new service' shape as GodPotato persistence) -->
+  <rule id="100251" level="4">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID" type="pcre2">^(7045|4697)$</field>
+    <field name="win.eventdata.imagePath" type="pcre2">(?i)\\\\Program Files( \(x86\))?\\\\.*\.exe</field>
+    <description>GAKY-BEN-16 Legitimate service installed by packaged software (Program Files)</description>
+    <group>gaky_ben,lookalike_persist,</group>
+  </rule>
+  <!-- Admin/updater running sc.exe or an installer legitimately -->
+  <rule id="100252" level="3">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(choco|winget|msiexec|edgeupdate|GoogleUpdate).*install</field>
+    <description>GAKY-BEN-16b Legitimate software install / updater</description>
+    <group>gaky_ben,lookalike_persist,</group>
+  </rule>
+
+  <!-- Admin running native AD enumeration (same discovery shape as PowerView, legit cmdlets) -->
+  <rule id="100253" level="3">
+    <if_group>windows</if_group>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)(Get-ADUser|Get-ADComputer|Get-ADGroup(Member)?)\b</field>
+    <description>GAKY-BEN-19 Admin AD inventory via native ActiveDirectory cmdlets</description>
+    <group>gaky_ben,lookalike_discovery,</group>
+  </rule>
+
+  <!-- User running a freshly downloaded installer from Downloads/Public (same exec-from-user-path shape as apollo) -->
+  <rule id="100254" level="4">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\\\Users\\\\[^\\\\]+\\\\Downloads\\\\.*(setup|installer|install|update).*\.exe</field>
+    <description>GAKY-BEN-14 User executed a downloaded installer from Downloads</description>
+    <group>gaky_ben,lookalike_exec,</group>
+  </rule>
+
+  <!-- IT asset scan: nmap on a SOC/IT box (same scanner as the attacker, authorized host) -->
+  <rule id="100255" level="3">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\\\nmap\.exe</field>
+    <field name="win.eventdata.user" type="pcre2">(?i)(soc|svc_scan|trivera|admin)</field>
+    <description>GAKY-BEN-09h Authorized nmap asset scan from an IT/SOC account</description>
+    <group>gaky_ben,lookalike_discovery,</group>
+  </rule>
+
+</group>

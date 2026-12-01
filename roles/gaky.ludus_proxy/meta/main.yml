@@ -1,0 +1,20 @@
+---
+galaxy_info:
+  role_name: ludus_proxy
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Reusable nginx reverse proxy so an app is reachable on a clean HTTPS name
+    with no port. Runs on the app's box, terminates :443 (self-signed) and
+    forwards to the app's real local port. Websocket-aware; supports HTTPS backends.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - nginx
+    - proxy
+    - ludus
+dependencies: []

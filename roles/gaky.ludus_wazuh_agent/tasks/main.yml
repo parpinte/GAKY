@@ -1,0 +1,65 @@
+---
+# ========================= Windows =========================
+- name: Install and enroll the Wazuh agent (Windows)
+  when: ansible_os_family == "Windows"
+  block:
+    - name: Download the Wazuh agent MSI
+      ansible.windows.win_get_url:
+        url: "https://packages.wazuh.com/{{ wazuh_repo_major }}/windows/{{ wazuh_agent_msi }}"
+        dest: 'C:\Windows\Temp\wazuh-agent.msi'
+
+    - name: Install the Wazuh agent (points it at the manager)
+      ansible.windows.win_package:
+        path: 'C:\Windows\Temp\wazuh-agent.msi'
+        arguments: 'WAZUH_MANAGER={{ wazuh_manager_ip }} WAZUH_REGISTRATION_SERVER={{ wazuh_manager_ip }} WAZUH_AGENT_NAME={{ ansible_hostname }} WAZUH_AGENT_GROUP={{ wazuh_agent_group }}'
+        state: present
+
+    - name: Ensure the Wazuh agent service is running
+      ansible.windows.win_service:
+        name: WazuhSvc
+        start_mode: auto
+        state: started
+
+# ========================= Debian =========================
+- name: Install and enroll the Wazuh agent (Debian)
+  when: ansible_os_family == "Debian"
+  block:
+    - name: Install prerequisites
+      ansible.builtin.apt:
+        name: [curl, gnupg, apt-transport-https, ca-certificates]
+        state: present
+        update_cache: true
+
+    - name: Add the Wazuh apt signing key
+      ansible.builtin.shell: >-
+        curl -fsSL https://packages.wazuh.com/key/GPG-KEY-WAZUH |
+        gpg --batch --yes --dearmor -o /usr/share/keyrings/wazuh.gpg
+      args:
+        creates: /usr/share/keyrings/wazuh.gpg
+
+    - name: Add the Wazuh apt repository
+      ansible.builtin.apt_repository:
+        repo: "deb [signed-by=/usr/share/keyrings/wazuh.gpg] https://packages.wazuh.com/{{ wazuh_repo_major }}/apt/ stable main"
+        filename: wazuh
+        state: present
+
+    - name: Install the wazuh-agent (WAZUH_MANAGER sets the manager on first install)
+      ansible.builtin.apt:
+        name: wazuh-agent
+        state: present
+        update_cache: true
+      environment:
+        WAZUH_MANAGER: "{{ wazuh_manager_ip }}"
+
+    - name: Make sure the manager address is set in ossec.conf
+      ansible.builtin.replace:
+        path: /var/ossec/etc/ossec.conf
+        regexp: "<address>[^<]*</address>"
+        replace: "<address>{{ wazuh_manager_ip }}</address>"
+
+    - name: Enable and (re)start the wazuh-agent
+      ansible.builtin.systemd:
+        name: wazuh-agent
+        state: restarted
+        enabled: true
+        daemon_reload: true

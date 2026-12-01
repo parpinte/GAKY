@@ -1,0 +1,17 @@
+---
+galaxy_info:
+  role_name: ludus_office
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Installs Microsoft Office LTSC Professional Plus 2024 (volume/MAK edition) via the Office
+    Deployment Tool and deliberately weakens macro security (VBAWarnings=1, AccessVBOM=1,
+    Protected View off) so VBA-macro attacks execute — a lab attack surface for the dataset.
+    Office activation is manual by default (set office_mak_key to bake in the MAK + auto-activate).
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Windows
+      versions: [all]
+  galaxy_tags: [office, ltsc2024, odt, macros, attack-surface, ludus]
+dependencies: []

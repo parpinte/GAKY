@@ -1,0 +1,258 @@
+---
+# ============================================================================
+# gaky.ludus_webapp - GAKY Furnishings vulnerable web target.
+# RUNS NATIVELY ON THE NODE (no Docker): system MariaDB + a Python venv running
+# the Flask app under systemd (Werkzeug dev server, debug=True -> console RCE).
+# The JSON access log at {{ gaky_web_dir }}/logs/gaky_access.log is shipped to
+# ELK by gaky.elastic_agent (log_profile: web_app).
+# ============================================================================
+
+# ---------------------------------------------------------------------------
+# Packages: MariaDB + Python + build/runtime deps (all from the distro repo).
+# ---------------------------------------------------------------------------
+- name: Install MariaDB, Python, and web runtime prerequisites
+  ansible.builtin.apt:
+    name:
+      - mariadb-server
+      - python3
+      - python3-venv
+      - python3-pip
+      - python3-dev
+      - default-libmysqlclient-dev
+      - build-essential
+      - libxml2-dev
+      - libxslt1-dev
+      - zlib1g-dev
+      - curl
+      - ca-certificates
+    state: present
+    update_cache: true
+
+- name: Ensure MariaDB is running and enabled
+  ansible.builtin.systemd:
+    name: mariadb
+    state: started
+    enabled: true
+
+# PyMySQL is pure-python, so the venv is enough; but we also need the module
+# available to Ansible's community.mysql tasks -> install the system client lib.
+- name: Install PyMySQL for the Ansible MySQL modules (system interpreter)
+  ansible.builtin.apt:
+    name: [python3-pymysql]
+    state: present
+
+# ---------------------------------------------------------------------------
+# Deploy the app source.
+# ---------------------------------------------------------------------------
+- name: Create the app directory
+  ansible.builtin.file:
+    path: "{{ gaky_web_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Copy the GAKY web app onto the box
+  ansible.builtin.copy:
+    src: gaky/                     # role files/gaky/ -> {{ gaky_web_dir }}/
+    dest: "{{ gaky_web_dir }}/"
+    mode: preserve
+  register: webapp_src
+  notify: restart gaky web stack
+
+# `copy` updates files but never deletes ones removed from the source, so purge the
+# retired VPN blueprint/template (the VPN portal moved to the VPN server).
+- name: Remove the retired VPN blueprint/template from the box
+  ansible.builtin.file:
+    path: "{{ gaky_web_dir }}/{{ item }}"
+    state: absent
+  loop:
+    - blueprints/vpn.py
+    - templates/vpn.html
+  notify: restart gaky web stack
+
+- name: Ensure logs, uploads, data, and static/img dirs exist (world-writable where the app writes)
+  ansible.builtin.file:
+    path: "{{ gaky_web_dir }}/{{ item.p }}"
+    state: directory
+    mode: "{{ item.m }}"
+  loop:
+    - { p: logs,       m: "0777" }
+    - { p: uploads,    m: "0777" }
+    - { p: data,       m: "0755" }
+    - { p: static/img, m: "0755" }
+
+- name: Install the real OpenVPN client profile into the VPN portal (optional)
+  ansible.builtin.copy:
+    src: "{{ gaky_web_vpn_ovpn_src }}"
+    dest: "{{ gaky_web_dir }}/data/gaky.ovpn"
+    mode: "0644"
+  when: gaky_web_vpn_ovpn_src | length > 0
+  notify: restart gaky web stack
+
+# ---------------------------------------------------------------------------
+# Product imagery: pull real furniture photos from the internet (LoremFlickr,
+# CC-licensed, keyword-tagged) into static/img/ so the storefront looks real.
+# Best-effort per image (failed_when:false) so a flaky fetch never breaks deploy.
+# ---------------------------------------------------------------------------
+- name: Download product images from the internet
+  ansible.builtin.get_url:
+    url: "{{ item.url }}"
+    dest: "{{ gaky_web_dir }}/static/img/{{ item.name }}"
+    mode: "0644"
+    force: false
+    timeout: 30
+  loop: "{{ gaky_web_product_images }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: gaky_web_img_dl
+  failed_when: false
+
+- name: Fetch a neutral placeholder for any image that failed to download
+  ansible.builtin.get_url:
+    url: "https://placehold.co/600x400/1f2933/e6edf3.png?text=GAKY+Furnishings"
+    dest: "{{ gaky_web_dir }}/static/img/placeholder.png"
+    mode: "0644"
+    force: false
+    timeout: 30
+  failed_when: false
+
+# ---------------------------------------------------------------------------
+# Python venv + Flask. Kept as `python app.py` (Werkzeug debug server) so the
+# interactive-console RCE stays available - do NOT switch to gunicorn.
+# ---------------------------------------------------------------------------
+- name: Create the app virtualenv and install the full app requirements
+  ansible.builtin.pip:
+    requirements: "{{ gaky_web_dir }}/requirements.txt"
+    virtualenv: "{{ gaky_web_dir }}/venv"
+    virtualenv_command: python3 -m venv
+
+- name: Create the MariaDB app database + user (weak creds, via root socket)
+  ansible.builtin.command:
+    cmd: >-
+      mysql -uroot --protocol=socket -e
+      "CREATE DATABASE IF NOT EXISTS {{ gaky_web_db_name }};
+       CREATE USER IF NOT EXISTS '{{ gaky_web_db_user }}'@'%' IDENTIFIED BY '{{ gaky_web_db_pass }}';
+       CREATE USER IF NOT EXISTS '{{ gaky_web_db_user }}'@'localhost' IDENTIFIED BY '{{ gaky_web_db_pass }}';
+       GRANT ALL PRIVILEGES ON *.* TO '{{ gaky_web_db_user }}'@'%';
+       GRANT ALL PRIVILEGES ON *.* TO '{{ gaky_web_db_user }}'@'localhost';
+       FLUSH PRIVILEGES;"
+  changed_when: true
+
+- name: Load the app schema + seed data into MariaDB
+  ansible.builtin.shell:
+    cmd: "mysql -uroot --protocol=socket {{ gaky_web_db_name }} < {{ gaky_web_dir }}/schema.sql"
+  changed_when: true
+  when: webapp_src is changed
+
+- name: Install the systemd unit for the GAKY web app
+  ansible.builtin.template:
+    src: gaky-web.service.j2
+    dest: /etc/systemd/system/gaky-web.service
+    mode: "0644"
+  notify: restart gaky web stack
+
+- name: Enable and start the GAKY web app
+  ansible.builtin.systemd:
+    name: gaky-web
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Wait for the storefront to answer on the box
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ gaky_web_port }}/"
+    status_code: [200, 302, 500]     # 500 still means Flask is up (debug target)
+  register: webapp_ready
+  retries: 30
+  delay: 5
+  until: webapp_ready.status is defined
+  failed_when: false
+
+- name: Capture gaky-web service status (diagnostic, non-fatal)
+  ansible.builtin.shell:
+    cmd: "systemctl is-active gaky-web; echo '--- journal ---'; journalctl -u gaky-web --no-pager -n 20 2>&1 | tail -20"
+  register: gaky_web_status
+  changed_when: false
+  failed_when: false
+
+- name: Show gaky-web service status
+  ansible.builtin.debug:
+    var: gaky_web_status.stdout_lines
+
+# ---------------------------------------------------------------------------
+# Plain-HTTP nginx reverse proxy on :80 -> app on :5000, so the site is reachable
+# at http://web.gaky.eu/ (no port). DNS already points web/www/apex at this box.
+# ---------------------------------------------------------------------------
+- name: Install nginx (front the app on :80)
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    update_cache: true
+  when: gaky_web_http_proxy | bool
+
+- name: Remove the default nginx site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  when: gaky_web_http_proxy | bool
+
+- name: Deploy the :80 reverse-proxy vhost
+  ansible.builtin.template:
+    src: nginx-web.conf.j2
+    dest: /etc/nginx/sites-available/gaky-web.conf
+    mode: "0644"
+  when: gaky_web_http_proxy | bool
+
+- name: Enable the vhost
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/gaky-web.conf
+    dest: /etc/nginx/sites-enabled/gaky-web.conf
+    state: link
+  when: gaky_web_http_proxy | bool
+
+- name: Validate the nginx config
+  ansible.builtin.command: nginx -t
+  changed_when: false
+  when: gaky_web_http_proxy | bool
+
+- name: Enable + restart nginx
+  ansible.builtin.systemd:
+    name: nginx
+    state: restarted
+    enabled: true
+  when: gaky_web_http_proxy | bool
+
+# ---------------------------------------------------------------------------
+# Planted attacker loot (deliberate LAB weakness) - drives the web -> AD chain.
+# Only weak, NON-privileged domain users are leaked, so privilege escalation via
+# the AD weaknesses is required to reach Domain Admin. Toggle: gaky_web_plant_loot.
+# ---------------------------------------------------------------------------
+- name: Ensure the deploy subdir exists (for the file loot)
+  ansible.builtin.file:
+    path: "{{ gaky_web_dir }}/deploy"
+    state: directory
+    mode: "0755"
+  when: gaky_web_plant_loot | bool
+
+- name: Render the planted loot (SQLi DB dump + RCE/LFI files)
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ gaky_web_dir }}/{{ item.dest }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: backup.sql.j2,         dest: backup.sql,                mode: "0644" }
+    - { src: loot.env.j2,           dest: .env,                      mode: "0640" }
+    - { src: README_INTERNAL.md.j2, dest: deploy/README_INTERNAL.md, mode: "0644" }
+    - { src: shell_history.j2,      dest: deploy/.shell_history,     mode: "0644" }
+  when: gaky_web_plant_loot | bool
+
+- name: Remove any previously-planted privileged loot file (.git-credentials)
+  ansible.builtin.file:
+    path: "{{ gaky_web_dir }}/.git-credentials"
+    state: absent
+  when: gaky_web_plant_loot | bool
+
+- name: Load the planted loot into the app database (so SQLi dumps it too)
+  ansible.builtin.shell:
+    cmd: "mysql -uroot --protocol=socket {{ gaky_web_db_name }} < {{ gaky_web_dir }}/backup.sql"
+  changed_when: true
+  when: gaky_web_plant_loot | bool

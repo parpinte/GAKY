@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>User management</h1>
+<table class="tbl">
+  <tr><th>ID</th><th>User</th><th>password_md5</th><th>Email</th><th>Role</th><th>API token</th><th></th></tr>
+  {% for u in users %}
+  <tr>
+    <td>{{ u.id }}</td><td>{{ u.username }}</td><td class="mono">{{ u.password_md5 }}</td>
+    <td>{{ u.email }}</td><td>{{ u.role }}</td><td class="mono">{{ u.api_token }}</td>
+    <td>
+      <form method="post" action="{{ url_for('admin.set_role') }}" class="inline">
+        <input type="hidden" name="uid" value="{{ u.id }}">
+        <select name="role">
+          <option>customer</option><option>agent</option><option>admin</option>
+        </select>
+        <button>Set</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

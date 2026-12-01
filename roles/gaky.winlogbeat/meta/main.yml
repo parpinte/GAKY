@@ -1,0 +1,23 @@
+---
+galaxy_info:
+  role_name: winlogbeat
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Profile-driven Winlogbeat + Sysmon collector for Windows. A single log_profile
+    variable selects which Windows event channels (and, for domain_controller, which
+    AD-attack event IDs) are shipped to Logstash. Every event is enriched with
+    log_profile, vm_name and scenario_id for labeled telemetry.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Windows
+      versions:
+        - all
+  galaxy_tags:
+    - winlogbeat
+    - sysmon
+    - windows
+    - siem
+    - ludus
+dependencies: []

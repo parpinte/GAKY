@@ -1,0 +1,19 @@
+---
+- name: Ensure the conditional forwarder for {{ cf_zone }} exists ({{ cf_servers | join(',') }})
+  ansible.windows.win_shell: |
+    $ErrorActionPreference = 'Stop'
+    $servers = @({{ cf_servers | map('regex_replace', '^(.+)$', "'\g<1>'") | join(',') }})
+    $z = Get-DnsServerZone -Name '{{ cf_zone }}' -ErrorAction SilentlyContinue
+    if ($null -eq $z) {
+      Add-DnsServerConditionalForwarderZone -Name '{{ cf_zone }}' -MasterServers $servers
+      Write-Output 'CREATED'
+    } elseif (-not $z.ZoneType -or $z.ZoneType -ne 'Forwarder') {
+      Remove-DnsServerZone -Name '{{ cf_zone }}' -Force
+      Add-DnsServerConditionalForwarderZone -Name '{{ cf_zone }}' -MasterServers $servers
+      Write-Output 'RECREATED'
+    } else {
+      Set-DnsServerConditionalForwarderZone -Name '{{ cf_zone }}' -MasterServers $servers
+      Write-Output 'UPDATED'
+    }
+  register: cf_out
+  changed_when: "'CREATED' in cf_out.stdout or 'RECREATED' in cf_out.stdout"

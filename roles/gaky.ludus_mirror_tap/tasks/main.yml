@@ -1,0 +1,24 @@
+---
+- name: Deploy the sensor-side GRE tap systemd unit
+  ansible.builtin.template:
+    src: mirror-tap.service.j2
+    dest: /etc/systemd/system/mirror-tap.service
+    mode: "0644"
+  register: mirror_unit
+
+- name: Enable + start the GRE tap ({{ mirror_iface }})
+  ansible.builtin.systemd:
+    name: mirror-tap
+    state: "{{ 'restarted' if mirror_unit is changed else 'started' }}"
+    enabled: true
+    daemon_reload: true
+
+- name: Confirm the mirror interface exists
+  ansible.builtin.command: "ip -br link show {{ mirror_iface }}"
+  register: mirror_show
+  changed_when: false
+  failed_when: false
+
+- name: Show mirror interface state
+  ansible.builtin.debug:
+    msg: "{{ mirror_iface }}: {{ mirror_show.stdout | default('NOT PRESENT') }} (router-side mirror is a separate step)"

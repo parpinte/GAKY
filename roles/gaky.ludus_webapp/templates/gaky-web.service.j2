@@ -1,0 +1,29 @@
+# Managed by gaky.ludus_webapp - GAKY Furnishings vulnerable storefront.
+# Runs the Flask app on the node via the Werkzeug debug server (debug=True ->
+# interactive-console RCE, on purpose). Runs as root, another deliberate weakness.
+[Unit]
+Description=GAKY Furnishings (deliberately vulnerable web target)
+After=network.target mariadb.service
+Wants=mariadb.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory={{ gaky_web_dir }}
+Environment=GAKY_DEBUG={{ gaky_web_debug }}
+Environment=GAKY_HOST=0.0.0.0
+Environment=GAKY_PORT={{ gaky_web_port }}
+Environment=GAKY_DB_HOST=127.0.0.1
+Environment=GAKY_DB_PORT=3306
+Environment=GAKY_DB_USER={{ gaky_web_db_user }}
+Environment=GAKY_DB_PASSWORD={{ gaky_web_db_pass }}
+Environment=GAKY_DB_NAME={{ gaky_web_db_name }}
+{% for k, v in gaky_web_vuln_toggles.items() %}
+Environment={{ k }}={{ v }}
+{% endfor %}
+ExecStart={{ gaky_web_dir }}/venv/bin/python {{ gaky_web_dir }}/app.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+---
+# gaky.ludus_mirror_tap — create the SENSOR-side GRE tap that receives the router's
+# port-mirrored traffic, so Suricata/Zeek can sniff all-VLAN traffic on one interface.
+# The ROUTER side (tc mirred → gretap) is applied separately on the Ludus router
+# (deploy-suricata/mirror-router.sh); on a community license that is a manual step.
+mirror_iface: mirror0
+mirror_remote_ip: "10.12.50.254"     # router's VLAN-50 gateway IP (GRE peer)
+mirror_local_ip: "10.12.50.17"       # this sensor's IP

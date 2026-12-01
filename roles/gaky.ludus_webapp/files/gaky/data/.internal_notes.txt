@@ -1,0 +1,2 @@
+DB creds (prod): gaky / gakypass
+Supplier feed token: SUP-TOKEN-0091-XY

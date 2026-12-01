@@ -1,0 +1,95 @@
+---
+# ============================ Sysmon ============================
+- name: Install Sysmon (populates the Sysmon/Operational channel)
+  when: fleet_agent_install_sysmon | bool
+  block:
+    - name: Download Sysmon
+      ansible.windows.win_get_url:
+        url: "{{ elastic_agent_sysmon_zip_url }}"
+        dest: 'C:\Windows\Temp\Sysmon.zip'
+
+    - name: Extract Sysmon
+      ansible.windows.win_shell: "Expand-Archive -Path 'C:\\Windows\\Temp\\Sysmon.zip' -DestinationPath 'C:\\Windows\\Temp\\Sysmon' -Force"
+      args:
+        creates: 'C:\Windows\Temp\Sysmon\Sysmon64.exe'
+
+    - name: Download the Sysmon config
+      ansible.windows.win_get_url:
+        url: "{{ elastic_agent_sysmon_config_url }}"
+        dest: 'C:\Windows\Temp\sysmonconfig.xml'
+
+    - name: Check whether Sysmon is already installed
+      ansible.windows.win_service_info:
+        name: Sysmon64
+      register: ea_sysmon_info
+      failed_when: false
+
+    - name: Install Sysmon with the config
+      ansible.windows.win_shell: "C:\\Windows\\Temp\\Sysmon\\Sysmon64.exe -accepteula -i C:\\Windows\\Temp\\sysmonconfig.xml"
+      when: not (ea_sysmon_info.exists | default(false))
+
+# ===================== PowerShell logging (populates windows.powershell*) =====================
+# The windows.powershell_operational dataset (Microsoft-Windows-PowerShell/Operational: 4104
+# script-block + 4103 module events) stays EMPTY unless script-block/module logging is enabled —
+# the windows integration's ingest pipeline exists, but with logging off the channel produces
+# nothing. Turn it on machine-wide via the same policy registry keys a GPO would set (the
+# "PowerShell/Sysmon/audit GPOs" that were a standing TODO). Script-block logging is high-value
+# attacker telemetry (it records de-obfuscated PowerShell). Toggle fleet_enable_powershell_logging.
+- name: Enable PowerShell script-block + module logging (GPO-equivalent policy registry)
+  when: fleet_enable_powershell_logging | bool
+  block:
+    - name: Enable PowerShell script-block logging
+      ansible.windows.win_regedit:
+        path: 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging'
+        name: EnableScriptBlockLogging
+        data: 1
+        type: dword
+
+    - name: Enable PowerShell module logging
+      ansible.windows.win_regedit:
+        path: 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging'
+        name: EnableModuleLogging
+        data: 1
+        type: dword
+
+    - name: Log every module (ModuleNames\* = *)
+      ansible.windows.win_regedit:
+        path: 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ModuleLogging\ModuleNames'
+        name: '*'
+        data: '*'
+        type: string
+
+# ============================ Elastic Agent (Fleet-managed) ============================
+- name: Download the Elastic Agent zip
+  ansible.windows.win_get_url:
+    url: "{{ elastic_agent_windows_zip_url }}"
+    dest: 'C:\Windows\Temp\elastic-agent.zip'
+
+- name: Extract the Elastic Agent
+  ansible.windows.win_shell: "Expand-Archive -Path 'C:\\Windows\\Temp\\elastic-agent.zip' -DestinationPath 'C:\\Windows\\Temp\\elastic-agent' -Force"
+  args:
+    creates: 'C:\Windows\Temp\elastic-agent\elastic-agent-{{ fleet_agent_version }}-windows-x86_64\elastic-agent.exe'
+
+- name: Check whether the Elastic Agent service already exists (idempotency)
+  ansible.windows.win_service_info:
+    name: "Elastic Agent"
+  register: ea_svc_info
+  failed_when: false
+
+# install --url/--enrollment-token enrolls to Fleet Server; --insecure because the lab
+# Fleet Server speaks plain HTTP. Registers the "Elastic Agent" LocalSystem service.
+- name: Install + enroll the Elastic Agent (Fleet-managed)
+  ansible.windows.win_shell: >-
+    .\elastic-agent.exe install --url={{ fleet_url }}
+    --enrollment-token={{ fleet_enrollment_token }}
+    --insecure --force --non-interactive
+  args:
+    chdir: 'C:\Windows\Temp\elastic-agent\elastic-agent-{{ fleet_agent_version }}-windows-x86_64'
+  when: not (ea_svc_info.exists | default(false))
+
+- name: Ensure the Elastic Agent service is auto-start + running (LocalSystem)
+  ansible.windows.win_service:
+    name: "Elastic Agent"
+    start_mode: auto
+    username: LocalSystem
+    state: started

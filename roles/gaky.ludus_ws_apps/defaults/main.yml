@@ -1,0 +1,86 @@
+---
+# gaky.ludus_ws_apps — install FREE / open-source desktop apps on the workstations so the
+# GHOSTS handlers have real applications to drive (browsing, email, office, editors, ssh).
+# All installs are machine-wide (available to every user). NO Microsoft Office (proprietary,
+# licensing) — LibreOffice covers documents; GHOSTS Office/COM handlers are intentionally
+# out of scope to stay license-clean.
+
+# Windows (Chocolatey community packages — all free/open-source):
+ws_apps_windows_choco:
+  - firefox            # GHOSTS BrowserFirefox (geckodriver comes from gaky.ludus_ghosts_agent)
+  - googlechrome       # GHOSTS BrowserChrome
+  - chromedriver       # driver for the Chrome handler
+  - notepadplusplus    # Notepad/file handler
+  - sumatrapdf         # PDF open + print handler
+  - putty              # Ssh/Sftp handler → Linux servers
+  - 7zip               # archive activity
+
+# Developer-only Windows apps — installed ONLY where ws_apps_include_dev_tools=true
+# (dev workstations). Non-dev users (HR/Finance/Exec/…) don't get these, and any
+# previously-installed copy is removed for realism.
+ws_apps_windows_dev_choco:
+  - vscode             # editor / dev activity — dev boxes only
+ws_apps_include_dev_tools: false
+
+# Linux dev workstations (apt — all free). NOTE: firefox is installed via snap below,
+# NOT as the firefox-esr deb — Ubuntu 24.04 (the dev-box template) has no firefox-esr
+# candidate, and listing it here makes `apt install` abort before installing anything else.
+ws_apps_linux_apt:
+  - libreoffice        # document activity
+  - git                # clone/commit/push to Gitea
+  - curl
+  - wget
+  - openssh-client     # ssh/scp to servers
+ws_apps_linux_firefox_snap: false  # legacy; snap Firefox CANNOT be driven by geckodriver (GHOSTS browse fails)
+ws_apps_linux_firefox_deb: true    # install the real .deb Firefox from Mozilla's APT repo + geckodriver
+ws_apps_geckodriver_url: "https://github.com/mozilla/geckodriver/releases/download/v0.35.0/geckodriver-v0.35.0-linux64.tar.gz"
+ws_apps_linux_vscode: true         # VS Code via snap (Ubuntu desktop has snapd); best-effort
+ws_apps_linux_thunderbird: true    # Thunderbird mail client (the Linux dev users read mail here)
+
+# Developer tooling for the Linux dev workstations (apt). Matches the Gitea seed repos:
+# Flask/Python, a Node app, the Ansible 'gaky-infra' repo, plus the usual build + CLI tools.
+# These make the dev boxes look/behave like real developer machines (and give GHOSTS real
+# tools to drive). git/curl/wget/openssh-client are already in ws_apps_linux_apt above.
+# ---- Developer code-push (devsync helper + git credential store) ---------------------------
+# Enabled per dev box in range-config role_vars. When on, the role ships the devsync helper and
+# writes a .git-credentials + .gitconfig for the dev persona so the GHOSTS code activity runs
+# plain git (no -EncodedCommand/base64 wrapper, no inline-password URL). See the realism audit.
+ws_apps_devsync_enabled: false
+ws_apps_devsync_user: ""                 # the dev account that owns the clones + credentials
+ws_apps_devsync_gitea_password: ""       # URL-ENCODED Gitea password written to .git-credentials
+ws_apps_devsync_email: ""                # defaults to <user>@gaky.eu
+ws_apps_gitea_host: "git.gaky.eu:3000"
+
+# ---- Linux headless mail sender (GHOSTS Linux email path) -----------------------------------
+# thunderbird -compose only opens a draft and never sends, so the Linux personas could receive
+# but never send mail. This ships a small SMTP sender + a credential file; the GHOSTS Build
+# Email/Reply Linux branches call it so mail actually transmits (from=<persona> via submission).
+# A Thunderbird account is also configured (best-effort) so the client is set up for realism.
+ws_apps_mail_enabled: false
+ws_apps_mail_user: ""                     # persona local-part, e.g. ikacem (email = <user>@gaky.eu)
+ws_apps_mail_password: ""                 # the persona's MAIL password (separate from AD/Gitea)
+ws_apps_mail_host: "10.12.20.11"
+ws_apps_mail_port: "587"
+ws_apps_mail_domain: "gaky.eu"
+
+# Never let the GNOME desktop lock (dev boxes autologin; the console must not sit at a lock screen
+# and GHOSTS needs a live session). System-wide dconf no-lock; harmless on headless boxes.
+ws_apps_disable_gnome_lock: true
+
+ws_apps_linux_dev_apt:
+  - build-essential      # gcc / g++ / make
+  - python3-pip
+  - python3-venv
+  - python3-dev
+  - nodejs
+  - npm
+  - ansible
+  - git-lfs
+  - vim
+  - tmux
+  - tree
+  - htop
+  - jq
+  - unzip
+  - net-tools
+  - sqlite3

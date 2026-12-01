@@ -1,0 +1,63 @@
+---
+- name: Point the resolver at the IPA server (so ipa.gaky.lab SRV records resolve)
+  ansible.builtin.copy:
+    dest: /etc/resolv.conf
+    content: |
+      # Managed by gaky.ludus_ipa_client
+      nameserver {{ ipa_server_ip }}
+      search {{ ipa_domain }}
+    mode: "0644"
+
+- name: Backstop /etc/hosts with the IPA server (in case DNS is briefly unavailable)
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^{{ ipa_server_ip }}\s'
+    line: "{{ ipa_server_ip }} {{ ipa_server_fqdn }} {{ ipa_server_fqdn.split('.')[0] }}"
+    state: present
+
+- name: Install the FreeIPA client package (Debian)
+  ansible.builtin.apt:
+    name: freeipa-client
+    state: present
+    update_cache: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  when: ansible_os_family == "Debian"
+
+- name: Install the FreeIPA client package (RHEL family)
+  ansible.builtin.dnf:
+    name: ipa-client
+    state: present
+  when: ansible_os_family == "RedHat"
+
+- name: Check whether this host is already enrolled (idempotency guard)
+  ansible.builtin.stat:
+    path: /etc/ipa/default.conf
+  register: ipa_client_conf
+
+- name: Enrol into the IPA realm
+  ansible.builtin.command: >-
+    ipa-client-install -U
+    --domain {{ ipa_domain }}
+    --server {{ ipa_server_fqdn }}
+    --realm {{ ipa_realm }}
+    --principal {{ ipa_enroll_principal }}
+    --password {{ ipa_enroll_password | quote }}
+    {{ '--mkhomedir' if ipa_mkhomedir else '' }}
+    --no-ntp
+    --force-join
+  when: not ipa_client_conf.stat.exists
+  register: ipa_join
+  changed_when: ipa_join.rc == 0
+  async: 600
+  poll: 15
+
+- name: Verify enrolment — the demo IPA user should resolve via SSSD
+  ansible.builtin.command: "id l.linux"
+  register: ipa_idcheck
+  changed_when: false
+  failed_when: false
+
+- name: Show verification result
+  ansible.builtin.debug:
+    msg: "IPA user lookup on {{ inventory_hostname }}: {{ ipa_idcheck.stdout | default('(not found yet — allow a minute for SSSD)') }}"

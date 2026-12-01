@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Diagnostics</h1>
+<div class="formbox">
+  <h2>Network ping</h2>
+  <form method="post" action="{{ url_for('admin.ping') }}">
+    <input name="host" value="{{ ping_host or '127.0.0.1' }}">
+    <button>Ping</button>
+  </form>
+  {% if ping_result %}<pre class="out">{{ ping_result }}</pre>{% endif %}
+</div>
+<div class="formbox">
+  <h2>Fetch supplier feed</h2>
+  <form method="post" action="{{ url_for('admin.supplier_feed') }}">
+    <input name="url" value="{{ feed_url or 'http://supplier.gaky.lab/feed.xml' }}" size="50">
+    <button>Fetch</button>
+  </form>
+  {% if feed_err %}<pre class="err">{{ feed_err }}</pre>{% endif %}
+  {% if feed_body %}<pre class="out">{{ feed_body }}</pre>{% endif %}
+</div>
+{% endblock %}

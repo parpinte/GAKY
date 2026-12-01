@@ -1,0 +1,12 @@
+[Unit]
+Description=GAKY Suricata SPAN mirror RECEIVER (gretap mirror0 from router) + rebind Suricata
+After=network-online.target suricata.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/mirror-suricata.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

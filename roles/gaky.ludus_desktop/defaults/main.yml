@@ -1,0 +1,27 @@
+---
+# Turns a headless Ubuntu/Debian server template into a usable GUI desktop.
+# XFCE = light + very reliable over xRDP (GNOME/Wayland fights xRDP).
+
+desktop_packages:
+  - xfce4
+  - xfce4-goodies
+  - dbus-x11
+  - x11-xserver-utils
+  - xorg
+desktop_session_cmd: "xfce4-session"
+
+# Display manager + autologin (autologin gives an interactive graphical session,
+# which GUI automation like the GHOSTS client needs).
+desktop_display_manager: lightdm
+desktop_autologin: true
+
+# Local desktop user, auto-created and auto-logged-in.
+desktop_user: developer
+desktop_password: "Passw0rd!Dev"
+desktop_user_groups: ["sudo"]
+
+# Remote access via xRDP (RDP into the box like a Windows host).
+desktop_enable_xrdp: true
+
+# Install a browser (developer use + GHOSTS browser handler).
+desktop_install_browser: true

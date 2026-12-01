@@ -1,0 +1,16 @@
+---
+galaxy_info:
+  role_name: ludus_mirror_tap
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Creates the sensor-side GRE tap (gretap) that receives the router's port-mirrored
+    traffic, so Suricata/Zeek can sniff all-VLAN traffic on one interface. The router
+    side is applied separately (deploy-suricata/mirror-router.sh).
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions: [all]
+  galaxy_tags: [mirror, gretap, suricata, zeek, soc, ludus]
+dependencies: []

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block body %}
+{% if not ticket %}<p>Ticket not found.</p>{% else %}
+<h1>#{{ ticket.id }} — {{ ticket.subject | safe }}</h1>   {# stored XSS #}
+<p>Status: {{ ticket.status }}</p>
+{% for m in messages %}
+  <div class="msg-card">
+    <strong>{{ m.author }}</strong>
+    <div>{{ m.body | safe }}</div>   {# stored XSS in message body #}
+    {% if m.attachment %}<a href="{{ url_for('files.serve_upload', name=m.attachment) }}">attachment: {{ m.attachment }}</a>{% endif %}
+  </div>
+{% endfor %}
+<form method="post" action="{{ url_for('tickets.ticket_reply', tid=ticket.id) }}" enctype="multipart/form-data">
+  <textarea name="body" placeholder="Reply…"></textarea>
+  <input type="file" name="attachment">
+  <button>Reply</button>
+</form>
+{% endif %}
+{% endblock %}

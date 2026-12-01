@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Your cart</h1>
+{% if not items %}<p>Cart is empty.</p>{% else %}
+<table class="tbl">
+  <tr><th>Item</th><th>Qty</th><th>Line</th></tr>
+  {% for it in items %}
+  <tr><td>{{ it.p.name }}</td><td>{{ it.qty }}</td><td>€{{ it.line|money }}</td></tr>
+  {% endfor %}
+  <tr><td></td><th>Total</th><th>€{{ total|money }}</th></tr>
+</table>
+<form method="post" action="{{ url_for('storefront.checkout') }}">
+  <input type="text" name="ship_to" placeholder="Ship to address">
+  <button>Checkout</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,534 @@
+---
+# ---------- Resolve client download URLs once, on the control node ----------
+# Query the GitHub release ONLY when a URL isn't pinned (avoids rate limits / empty
+# 'latest' releases). The set_fact ALWAYS runs so the resolved vars exist even when
+# both URLs are pinned (pinned value wins; the API branch isn't evaluated then).
+- name: Query the latest GHOSTS release (only when a URL is not pinned)
+  when: (ghosts_win_download_url == '') or (ghosts_linux_download_url == '')
+  delegate_to: localhost
+  become: false
+  run_once: true
+  ansible.builtin.uri:
+    url: "{{ ghosts_release_api }}"
+    return_content: true
+    status_code: [200]
+  register: ghosts_rel
+  failed_when: false
+
+- name: Resolve the Windows + Linux client asset URLs (pinned wins)
+  delegate_to: localhost
+  become: false
+  run_once: true
+  ansible.builtin.set_fact:
+    ghosts_win_url_resolved: "{{ ghosts_win_download_url if ghosts_win_download_url else (ghosts_rel.json.assets | selectattr('name','search', ghosts_win_asset_regex) | map(attribute='browser_download_url') | list | first | default('')) }}"
+    ghosts_linux_url_resolved: "{{ ghosts_linux_download_url if ghosts_linux_download_url else (ghosts_rel.json.assets | selectattr('name','search', ghosts_linux_asset_regex) | map(attribute='browser_download_url') | list | first | default('')) }}"
+
+# =============================== WINDOWS (full client) ===============================
+- name: GHOSTS client - Windows
+  when: ansible_os_family == "Windows"
+  block:
+    - name: Ensure a Windows client URL was resolved
+      ansible.builtin.assert:
+        that: (ghosts_win_url_resolved | default('')) | length > 0
+        fail_msg: "No GHOSTS Windows client URL. Set ghosts_win_download_url from https://github.com/cmu-sei/GHOSTS/releases/latest"
+
+    - name: Ensure the install directory exists
+      ansible.windows.win_file:
+        path: "{{ ghosts_win_dir }}"
+        state: directory
+
+    - name: Download the GHOSTS Windows client
+      ansible.windows.win_get_url:
+        url: "{{ ghosts_win_url_resolved }}"
+        dest: 'C:\Windows\Temp\ghosts-client.zip'
+
+    - name: Extract the client (flatten any top-level folder so ghosts.exe lands at the root)
+      ansible.windows.win_shell: |
+        $ErrorActionPreference = 'Stop'
+        $tmp = 'C:\Windows\Temp\ghosts-extract'
+        if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+        Expand-Archive -Path 'C:\Windows\Temp\ghosts-client.zip' -DestinationPath $tmp -Force
+        $exe = Get-ChildItem -Path $tmp -Filter ghosts.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $exe) { throw "ghosts.exe not found in the downloaded zip - wrong asset URL" }
+        New-Item -ItemType Directory -Force -Path '{{ ghosts_win_dir }}' | Out-Null
+        Copy-Item -Path (Join-Path $exe.Directory.FullName '*') -Destination '{{ ghosts_win_dir }}' -Recurse -Force
+      args:
+        creates: '{{ ghosts_win_dir }}\ghosts.exe'
+
+    - name: Verify the client binary is present
+      ansible.windows.win_stat:
+        path: '{{ ghosts_win_dir }}\ghosts.exe'
+      register: ghosts_exe_stat
+
+    - name: Fail loudly if ghosts.exe is missing (wrong download asset)
+      ansible.builtin.assert:
+        that: ghosts_exe_stat.stat.exists
+        fail_msg: "ghosts.exe not installed to {{ ghosts_win_dir }} - set ghosts_win_download_url in role_vars."
+
+    # The GHOSTS Outlook handler drives Outlook through the Redemption COM library specifically to
+    # SUPPRESS Outlook's programmatic-access security prompt ("A program is trying to send mail on
+    # your behalf - Allow/Deny"). The client ships Redemption(.dll/64.dll) under lib\ but does NOT
+    # register it; if it isn't COM-registered, Outlook shows that modal and the send blocks until a
+    # human clicks Allow (observed: a.jelassi never auto-sent). Register both bitnesses here.
+    - name: Register the Redemption COM library (so Outlook sends don't hit the security prompt)
+      ansible.windows.win_shell: |
+        $r64 = '{{ ghosts_win_dir }}\lib\Redemption64.dll'
+        $r32 = '{{ ghosts_win_dir }}\lib\Redemption.dll'
+        if (Test-Path $r64) { Start-Process -Wait -NoNewWindow 'C:\Windows\System32\regsvr32.exe' -ArgumentList '/s', "`"$r64`"" }
+        if (Test-Path $r32) { Start-Process -Wait -NoNewWindow 'C:\Windows\SysWOW64\regsvr32.exe' -ArgumentList '/s', "`"$r32`"" }
+      changed_when: true
+      failed_when: false
+
+    - name: Install Firefox for the browser handler (best-effort, via Chocolatey)
+      ansible.windows.win_shell: |
+        if (Get-Command choco -ErrorAction SilentlyContinue) {
+          choco install firefox -y --no-progress
+        } else { Write-Host "choco not present - install Firefox manually if you need browser handlers" }
+      args:
+        creates: 'C:\Program Files\Mozilla Firefox\firefox.exe'
+      when: ghosts_install_firefox | bool
+      failed_when: false
+
+    - name: Install geckodriver next to the client (Firefox browser handler needs it)
+      ansible.windows.win_shell: |
+        $ErrorActionPreference = 'Stop'
+        $zip = 'C:\Windows\Temp\geckodriver.zip'
+        Invoke-WebRequest -Uri '{{ ghosts_geckodriver_win_url }}' -OutFile $zip
+        Expand-Archive -Path $zip -DestinationPath '{{ ghosts_win_dir }}' -Force
+      args:
+        creates: '{{ ghosts_win_dir }}\geckodriver.exe'
+      when: ghosts_install_geckodriver | bool
+      failed_when: false
+
+    # ---- Tier-3 de-fingerprinting (Windows) ----
+    - name: Firefox autoconfig — ensure the pref dir exists
+      ansible.windows.win_file:
+        path: '{{ ghosts_ff_install_dir }}\defaults\pref'
+        state: directory
+      when: ghosts_defingerprint | bool and ghosts_ff_autoconfig | bool
+      failed_when: false
+
+    - name: Firefox autoconfig — install autoconfig.js + mozilla.cfg
+      ansible.windows.win_copy:
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+      loop:
+        - { src: firefox-autoconfig.js, dest: '{{ ghosts_ff_install_dir }}\defaults\pref\autoconfig.js' }
+        - { src: firefox-mozilla.cfg,   dest: '{{ ghosts_ff_install_dir }}\mozilla.cfg' }
+      when: ghosts_defingerprint | bool and ghosts_ff_autoconfig | bool
+      failed_when: false
+
+    - name: Missing-Human workday sim — stage + run workday.ps1 (needs autologon)
+      when:
+        - ghosts_defingerprint | bool
+        - ghosts_workday_sim | bool
+        - ghosts_win_autologon | bool
+      block:
+        - name: Stage workday.ps1
+          ansible.windows.win_copy:
+            src: workday.ps1
+            dest: 'C:\ProgramData\gaky\workday.ps1'
+        - name: Install the workday tasks + SyncForegroundPolicy registry
+          ansible.windows.win_shell: >-
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\ProgramData\gaky\workday.ps1
+            -StartTime '{{ ghosts_workday_start_time }}' -EndTime '{{ ghosts_workday_end_time }}'
+            -AutologonUser '{{ ghosts_win_autologon_user }}'
+
+    - name: Point the client at the API + lower the poll/report interval
+      ansible.windows.win_shell: |
+        $cfg = Join-Path '{{ ghosts_win_dir }}' 'config\application.json'
+        if (Test-Path $cfg) {
+          $j = Get-Content $cfg -Raw | ConvertFrom-Json
+          $j.ApiRootUrl = '{{ ghosts_api_url }}'
+          if ($j.ClientUpdates) { $j.ClientUpdates.CycleSleep = {{ ghosts_client_cycle_sleep_ms }} }
+          if ($j.ClientResults) { $j.ClientResults.CycleSleep = {{ ghosts_client_cycle_sleep_ms }} }
+          ($j | ConvertTo-Json -Depth 20) | Set-Content $cfg -Encoding UTF8
+        }
+
+    # Overwrite the STOCK bundled timeline with an EMPTY one so the client runs ONLY the
+    # timelines the n8n workflow pushes from the server (the stock timeline.json drives random
+    # BrowserFirefox/Office/Command activity = unlabeled traffic that pollutes the dataset).
+    # Written BEFORE the client is started/rebooted below so it takes effect on first run.
+    - name: Ship an EMPTY client timeline (Windows — run only server-pushed timelines)
+      ansible.windows.win_copy:
+        dest: '{{ ghosts_win_dir }}\config\timeline.json'
+        content: |
+          {
+            "Status": "Run",
+            "TimeLineHandlers": []
+          }
+      when: gaky_empty_client_timeline | bool
+
+    # ---- Swap in the PATCHED first-party assemblies (de-fingerprinted client) ----
+    # The stock install above provides all third-party DLLs; only ghosts.exe +
+    # ghosts.domain.dll are our patched build (from gaky.ludus_ghosts_build via the control
+    # node). Copy them over the stock ones. The client is (re)started below / at logon.
+    - name: Deploy the patched client assemblies (ghosts.exe + ghosts.domain.dll)
+      ansible.windows.win_copy:
+        src: "{{ ghosts_patched_artifacts_dir }}/{{ item }}"
+        dest: '{{ ghosts_win_dir }}\{{ item }}'
+      loop: [ghosts.exe, ghosts.domain.dll]
+      when: ghosts_use_patched_client | bool
+      failed_when: false
+
+    # Persist across ANY interactive user (not just the autologon persona): a scheduled
+    # task that fires at every user logon and runs ghosts.exe in that user's session.
+    # win_scheduled_task is in community.windows (not on the Ludus host) so use native PS.
+    # GroupId S-1-5-32-545 = BUILTIN\Users (SID avoids locale-specific group names).
+    - name: Persist the GHOSTS client via a logon scheduled task (any user)
+      ansible.windows.win_shell: |
+        $ErrorActionPreference = 'Stop'
+        $action    = New-ScheduledTaskAction -Execute '{{ ghosts_win_dir }}\ghosts.exe' -WorkingDirectory '{{ ghosts_win_dir }}'
+        $trigger   = New-ScheduledTaskTrigger -AtLogOn
+        $principal = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Limited
+        $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
+        Register-ScheduledTask -TaskName 'GHOSTS-NPC' -Description 'Start the GHOSTS NPC client whenever any user logs on' `
+          -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+
+    # The at-logon trigger only fires on a NEW logon, so a box whose persona logged in
+    # BEFORE this deploy would never start the client (it just sits registered-but-idle and
+    # never reports to the server). Start it now so it self-registers immediately; if no
+    # interactive session exists yet it's a harmless no-op and the logon trigger covers boot.
+    - name: Start the GHOSTS client now (register without waiting for next logon)
+      ansible.windows.win_shell: Start-ScheduledTask -TaskName 'GHOSTS-NPC'
+      failed_when: false
+      changed_when: true
+
+    # REMOVED 2026-11-23: the Redemption nag-dismiss watcher (scheduled task GAKY-RedemptionWatch +
+    # C:\ProgramData\GAKY\redemption-nag-dismiss.ps1). It ran a while($true) loop polling every 2s and
+    # enumerating every window, which generated excessive log noise. Deleted live on all 11 Windows
+    # persona boxes and removed here so a redeploy does not recreate it.
+    # CONSEQUENCE: the unlicensed Redemption "unregistered version" modal is no longer auto-dismissed,
+    # so GHOSTS Outlook sends on Windows personas may block on that nag. Re-add a (quieter) watcher,
+    # license Redemption, or move Windows persona mail to a headless sender if Outlook mail is needed.
+
+    # GHOSTS opens documents (explorer -> WINWORD/EXCEL/POWERPNT) and drives Outlook but never
+    # CLOSES them; modern Office is SDI (one process, many top-level windows), so a persona piles
+    # up 10-30+ document/inspector windows over a day. The guest agent runs in session 0 and
+    # cannot touch the interactive user's windows, so a janitor must run IN THE PERSONA SESSION
+    # (a per-logon interactive-session task): a per-logon task loops and closes Office documents
+    # idle > MaxAgeMin and surplus/stale Outlook windows, auto-answering any "Save changes?" with
+    # Don't Save. The document activity also calls it in -OnceTitle mode to close each file after a
+    # human-like dwell.
+    - name: Stage the window janitor
+      ansible.windows.win_copy:
+        src: gaky-window-janitor.ps1
+        dest: 'C:\ProgramData\GAKY\gaky-window-janitor.ps1'
+
+    - name: Persist + start the window janitor (per interactive logon)
+      ansible.windows.win_shell: |
+        $ErrorActionPreference = 'Stop'
+        $action    = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\ProgramData\GAKY\gaky-window-janitor.ps1'
+        $trigger   = New-ScheduledTaskTrigger -AtLogOn
+        $principal = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Limited
+        $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+        Register-ScheduledTask -TaskName 'GAKY-WindowJanitor' -Description 'Close piled-up Office/Outlook windows left open by GHOSTS activity' `
+          -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+        Start-ScheduledTask -TaskName 'GAKY-WindowJanitor'
+      failed_when: false
+      changed_when: true
+      when: ghosts_window_janitor | default(true) | bool
+
+    - name: Configure autologon (optional - unattended NPC)
+      ansible.windows.win_regedit:
+        path: 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+        name: "{{ item.name }}"
+        data: "{{ item.data }}"
+        type: string
+      loop:
+        - { name: "AutoAdminLogon",    data: "1" }
+        - { name: "DefaultDomainName", data: "{{ ghosts_win_autologon_domain }}" }
+        - { name: "DefaultUserName",   data: "{{ ghosts_win_autologon_user }}" }
+        - { name: "DefaultPassword",   data: "{{ ghosts_win_autologon_password }}" }
+      when: ghosts_win_autologon | bool
+      no_log: true
+
+    # The client only runs in an interactive session; reboot so the persona autologins and
+    # the scheduled task fires ghosts.exe -> the client self-registers unattended.
+    - name: Reboot so the autologon persona logs in and starts the GHOSTS client
+      ansible.windows.win_reboot:
+        reboot_timeout: 600
+      when: ghosts_win_autologon | bool
+
+# ============================ LINUX (Universal client, .NET 9) ============================
+- name: GHOSTS client - Linux (Universal)
+  when: ansible_os_family == "Debian"
+  block:
+    - name: Ensure a Linux client URL was resolved
+      ansible.builtin.assert:
+        that: (ghosts_linux_url_resolved | default('')) | length > 0
+        fail_msg: "No GHOSTS Linux client URL. Set ghosts_linux_download_url from https://github.com/cmu-sei/GHOSTS/releases/latest"
+
+    - name: Install ICU + prerequisites (+ Firefox for the browser handler)
+      ansible.builtin.apt:
+        name: "{{ ['libicu-dev', 'unzip', 'curl', 'tar'] + (['firefox-esr'] if (ghosts_install_firefox | bool) else []) }}"
+        state: present
+        update_cache: true
+      failed_when: false
+
+    # Ubuntu 24.04 has no dotnet-runtime-9.0 apt package, so use Microsoft's install script.
+    - name: Download the Microsoft dotnet-install script
+      ansible.builtin.get_url:
+        url: https://dot.net/v1/dotnet-install.sh
+        dest: /tmp/dotnet-install.sh
+        mode: "0755"
+
+    - name: Install the .NET 9 ASP.NET runtime
+      ansible.builtin.command: /tmp/dotnet-install.sh --channel 10.0 --runtime aspnetcore --install-dir /usr/share/dotnet
+      args:
+        creates: /usr/share/dotnet/dotnet
+
+    - name: Symlink dotnet into PATH
+      ansible.builtin.file:
+        src: /usr/share/dotnet/dotnet
+        dest: /usr/bin/dotnet
+        state: link
+
+    - name: Ensure the GHOSTS local (non-root) user exists
+      ansible.builtin.user:
+        name: "{{ ghosts_linux_user }}"
+        shell: /bin/bash
+        create_home: true
+      when: not (ghosts_linux_login_is_domain | default(false) | bool)
+
+    # Resolve the login user (local or AD/SSSD) so we can own files by it, pre-create its
+    # home, and point the session service at /run/user/<uid>. For an AD user this needs the
+    # box already domain-joined (linux_join first) - retry while SSSD warms up.
+    - name: Resolve the desktop/login user (uid/gid/home)
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ ghosts_linux_login_user }}"
+      register: gaky_login_getent
+      retries: 12
+      delay: 5
+      until: gaky_login_getent is succeeded
+
+    - name: Capture login-user uid/gid/home
+      ansible.builtin.set_fact:
+        ghosts_login_uid: "{{ getent_passwd[ghosts_linux_login_user][1] }}"
+        ghosts_login_gid: "{{ getent_passwd[ghosts_linux_login_user][2] }}"
+        ghosts_login_home: "{{ getent_passwd[ghosts_linux_login_user][4] }}"
+
+    - name: Pre-create the AD login user's home (SSSD users have none until first login)
+      ansible.builtin.file:
+        path: "{{ ghosts_login_home }}"
+        state: directory
+        owner: "{{ ghosts_login_uid }}"
+        group: "{{ ghosts_login_gid }}"
+        mode: "0700"
+      when: ghosts_linux_login_is_domain | default(false) | bool
+
+    # The Ubuntu desktop dev boxes otherwise sit at the GDM login screen with no user
+    # session, so GUI handlers (Firefox) have no display and the box looks "not logged in".
+    # Enable GDM autologin for the GHOSTS user so a desktop session is always present.
+    # Only runs where GDM is installed (the desktop boxes); servers skip it.
+    - name: Check for GDM (desktop boxes only)
+      ansible.builtin.stat:
+        path: /etc/gdm3/custom.conf
+      register: gaky_gdm_conf
+
+    - name: Enable GDM autologin for the GHOSTS user (desktop boxes)
+      ansible.builtin.copy:
+        dest: /etc/gdm3/custom.conf
+        content: |
+          # Managed by gaky.ludus_ghosts_agent — autologin so a desktop session always exists.
+          [daemon]
+          AutomaticLoginEnable=true
+          AutomaticLogin={{ ghosts_linux_login_user }}
+          WaylandEnable=false
+        owner: root
+        group: root
+        mode: '0644'
+      when:
+        - gaky_gdm_conf.stat.exists | default(false)
+        - ghosts_linux_gui_autologin | default(true) | bool
+      register: gaky_gdm_set
+
+    - name: Restart GDM to apply autologin (only when changed)
+      ansible.builtin.systemd:
+        name: gdm3
+        state: restarted
+      when: gaky_gdm_set is changed
+      failed_when: false
+
+    - name: Create the install directory
+      ansible.builtin.file:
+        path: "{{ ghosts_linux_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Download the GHOSTS Universal client
+      ansible.builtin.get_url:
+        url: "{{ ghosts_linux_url_resolved }}"
+        dest: /tmp/ghosts-client-linux.zip
+        mode: "0644"
+
+    - name: Extract the client
+      ansible.builtin.unarchive:
+        src: /tmp/ghosts-client-linux.zip
+        dest: "{{ ghosts_linux_dir }}"
+        remote_src: true
+        creates: "{{ ghosts_linux_run_dir }}/{{ ghosts_linux_dll }}"
+
+    - name: Install geckodriver next to the client (Firefox browser handler needs it)
+      ansible.builtin.unarchive:
+        src: "{{ ghosts_geckodriver_linux_url }}"
+        dest: "{{ ghosts_linux_dir }}"
+        remote_src: true
+        creates: "{{ ghosts_linux_run_dir }}/geckodriver"
+      when: ghosts_install_geckodriver | bool
+      failed_when: false
+
+    # ---- Tier-3 de-fingerprinting (Linux): quiet the NLog console spam ----
+    # The Universal client logs Trace->stdout->journald->syslog->ELK (~71% of dev-box syslog).
+    # Raise the console logger to Error; file logs (logs/app.log) still capture everything.
+    - name: Raise the NLog console logger minlevel (kill Trace->syslog spam)
+      ansible.builtin.replace:
+        path: "{{ ghosts_linux_run_dir }}/nlog.config"
+        regexp: '(<logger[^>]*name="\*"[^>]*writeTo="console"[^>]*minlevel=")[^"]*(")'
+        replace: '\g<1>{{ ghosts_linux_nlog_minlevel }}\g<2>'
+      when: ghosts_defingerprint | bool
+      failed_when: false
+
+    - name: Also set NLog internalLogToConsole=false (belt-and-braces)
+      ansible.builtin.replace:
+        path: "{{ ghosts_linux_run_dir }}/nlog.config"
+        regexp: 'internalLogToConsole="true"'
+        replace: 'internalLogToConsole="false"'
+      when: ghosts_defingerprint | bool
+      failed_when: false
+
+    # Config precedence is .yaml > .yml > .json. The Universal client ships application.yaml,
+    # so set ApiRootUrl + CycleSleep there (fall back to json if that's what shipped).
+    - name: Point the client at the API (application.yaml)
+      ansible.builtin.replace:
+        path: "{{ ghosts_linux_run_dir }}/config/application.yaml"
+        regexp: '^(\s*ApiRootUrl\s*:\s*).*$'
+        replace: '\1{{ ghosts_api_url }}'
+      failed_when: false
+
+    - name: Lower the Linux client poll/report interval (CycleSleep) in YAML
+      ansible.builtin.replace:
+        path: "{{ ghosts_linux_run_dir }}/config/application.yaml"
+        regexp: '^(\s*CycleSleep\s*:\s*).*$'
+        replace: '\g<1>{{ ghosts_client_cycle_sleep_ms }}'
+      failed_when: false
+
+    - name: Point the client at the API (application.json fallback)
+      ansible.builtin.replace:
+        path: "{{ ghosts_linux_run_dir }}/config/application.json"
+        regexp: '"ApiRootUrl"\s*:\s*"[^"]*"'
+        replace: '"ApiRootUrl": "{{ ghosts_api_url }}"'
+      failed_when: false
+
+    - name: Lower CycleSleep in application.json fallback
+      ansible.builtin.replace:
+        path: "{{ ghosts_linux_run_dir }}/config/application.json"
+        regexp: '"CycleSleep"\s*:\s*[0-9]+'
+        replace: '"CycleSleep": {{ ghosts_client_cycle_sleep_ms }}'
+      failed_when: false
+
+    # Overwrite the STOCK bundled timeline with an EMPTY one so the client runs ONLY the
+    # timelines the n8n workflow pushes from the server. Written before the chown + systemd
+    # (re)start below so it is owned correctly and picked up on the client's next start.
+    - name: Ship an EMPTY client timeline (Linux — run only server-pushed timelines)
+      ansible.builtin.copy:
+        dest: "{{ ghosts_linux_run_dir }}/config/timeline.json"
+        mode: "0644"
+        content: |
+          {
+            "Status": "Run",
+            "TimeLineHandlers": []
+          }
+      when: gaky_empty_client_timeline | bool
+
+    - name: Own the install dir by the login user (so the client can write instance/logs)
+      ansible.builtin.file:
+        path: "{{ ghosts_linux_dir }}"
+        owner: "{{ ghosts_login_uid | default(ghosts_linux_user) }}"
+        group: "{{ ghosts_login_gid | default(ghosts_linux_user) }}"
+        recurse: true
+
+    - name: Install the GHOSTS systemd service (runs as the non-root user)
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/ghosts.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=GHOSTS Client Service
+          After=network.target
+          [Service]
+          ExecStart=/usr/bin/dotnet {{ ghosts_linux_run_dir }}/{{ ghosts_linux_dll }}
+          WorkingDirectory={{ ghosts_linux_run_dir }}
+          Restart=always
+          User={{ ghosts_linux_login_user }}
+          Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+          Environment=DOTNET_ROOT=/usr/share/dotnet
+          Environment=DISPLAY=:0
+          Environment=XDG_RUNTIME_DIR=/run/user/{{ ghosts_login_uid | default('1000') }}
+          # Wayland desktop access so the BrowserFirefox handler (geckodriver -> Firefox) can open
+          # a window from this service. The user owns the wayland-0 socket, so no X-auth file is
+          # needed. Without this, browsing silently does nothing. See the Linux browsing fix.
+          Environment=WAYLAND_DISPLAY=wayland-0
+          Environment=MOZ_ENABLE_WAYLAND=1
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Enable + start the GHOSTS service
+      ansible.builtin.systemd:
+        name: ghosts
+        state: restarted
+        enabled: true
+        daemon_reload: true
+
+    # ---- Cap the runaway Universal-client instance log (disk-fill protection) ----
+    # logs/<guid>.log is NOT the nlog app.log target (that's already size-capped); a client
+    # naming bug recursed it to <guid>.log.log.log... = 124 GB, filling dev-1/dev-2, which
+    # broke rsyslog -> the box shipped nothing to ELK and GHOSTS stalled mid-run. A 15-min
+    # systemd timer truncates anything in the logs dir over the cap (handles any filename),
+    # so a chatty client can never fill the disk again.
+    - name: Install the GHOSTS client log-cap script
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/ghosts-logcap.sh
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          # Truncate any oversized GHOSTS client log (covers the recursive-.log naming bug).
+          find "{{ ghosts_linux_run_dir }}/logs" -type f -name '*.log*' -size +{{ ghosts_linux_log_cap_mb }}M \
+            -exec truncate -s 0 {} \; 2>/dev/null || true
+      when: gaky_cap_client_log | bool
+
+    - name: Install the log-cap systemd service + timer
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ item.name }}"
+        mode: "0644"
+        content: "{{ item.content }}"
+      loop:
+        - name: ghosts-logcap.service
+          content: |
+            [Unit]
+            Description=Cap runaway GHOSTS client logs
+            [Service]
+            Type=oneshot
+            ExecStart=/usr/local/sbin/ghosts-logcap.sh
+        - name: ghosts-logcap.timer
+          content: |
+            [Unit]
+            Description=Run the GHOSTS client log cap every 15 min
+            [Timer]
+            OnBootSec=5min
+            OnUnitActiveSec=15min
+            Persistent=true
+            [Install]
+            WantedBy=timers.target
+      loop_control:
+        label: "{{ item.name }}"
+      when: gaky_cap_client_log | bool
+
+    - name: Enable + start the log-cap timer
+      ansible.builtin.systemd:
+        name: ghosts-logcap.timer
+        state: started
+        enabled: true
+        daemon_reload: true
+      when: gaky_cap_client_log | bool

@@ -1,0 +1,611 @@
+{
+ "g.dubois": {
+  "domain": "gaky.lab",
+  "sam": "g.dubois",
+  "first": "Georges",
+  "surname": "Dubois",
+  "groups": [
+   "GG_Finance_Board"
+  ],
+  "title": "Finance Director"
+ },
+ "p.laurent": {
+  "domain": "gaky.lab",
+  "sam": "p.laurent",
+  "first": "Pierre",
+  "surname": "Laurent",
+  "groups": [
+   "GG_Finance_Board"
+  ],
+  "title": "Financial Controller"
+ },
+ "c.vandamme": {
+  "domain": "gaky.lab",
+  "sam": "c.vandamme",
+  "first": "Claire",
+  "surname": "Vandamme",
+  "groups": [
+   "GG_Finance_Board",
+   "GG_Executives",
+   "Domain Admins",
+   "GG_IT_Steering"
+  ],
+  "title": "Finance VP"
+ },
+ "t.moreau": {
+  "domain": "gaky.lab",
+  "sam": "t.moreau",
+  "first": "Thomas",
+  "surname": "Moreau",
+  "groups": [
+   "GG_Finance_Board"
+  ],
+  "title": "Financial Analyst"
+ },
+ "r.beckers": {
+  "domain": "gaky.lab",
+  "sam": "r.beckers",
+  "first": "Robert",
+  "surname": "Beckers",
+  "groups": [
+   "GG_Executives",
+   "Domain Admins",
+   "GG_IT_Steering",
+   "Protected Users"
+  ],
+  "title": "Chief Executive Officer"
+ },
+ "j.beckers": {
+  "domain": "gaky.lab",
+  "sam": "j.beckers",
+  "first": "Julien",
+  "surname": "Beckers",
+  "groups": [
+   "GG_Executives",
+   "GG_Finance_Board"
+  ],
+  "title": "Sales Lead"
+ },
+ "r.declercq": {
+  "domain": "gaky.lab",
+  "sam": "r.declercq",
+  "first": "Renaud",
+  "surname": "Declercq",
+  "groups": [
+   "GG_Executives",
+   "GG_IT_Steering"
+  ],
+  "title": "Marketing Director"
+ },
+ "s.declercq": {
+  "domain": "gaky.lab",
+  "sam": "s.declercq",
+  "first": "Stefan",
+  "surname": "Declercq",
+  "groups": [
+   "GG_Executives",
+   "GG_IT_Steering"
+  ],
+  "title": "Chief Operating Officer"
+ },
+ "p.baudoin": {
+  "domain": "gaky.lab",
+  "sam": "p.baudoin",
+  "first": "Philippe",
+  "surname": "Baudoin",
+  "groups": [
+   "GG_IT_Steering"
+  ],
+  "title": "Business Development"
+ },
+ "v.leroy": {
+  "domain": "gaky.lab",
+  "sam": "v.leroy",
+  "first": "Victor",
+  "surname": "Leroy",
+  "groups": [
+   "GG_IT_Steering"
+  ],
+  "title": "Head of IT Security"
+ },
+ "m.peeters": {
+  "domain": "gaky.lab",
+  "sam": "m.peeters",
+  "first": "Marc",
+  "surname": "Peeters",
+  "groups": [
+   "GG_IT_Steering"
+  ],
+  "title": "IT Systems Elder"
+ },
+ "kbouazizi": {
+  "domain": "gaky.lab",
+  "sam": "kbouazizi",
+  "first": "Karim",
+  "surname": "Bouazizi",
+  "groups": [
+   "GG_IT"
+  ],
+  "title": "IT Manager"
+ },
+ "snguyen": {
+  "domain": "gaky.lab",
+  "sam": "snguyen",
+  "first": "Sophie",
+  "surname": "Nguyen",
+  "groups": [
+   "GG_IT"
+  ],
+  "title": "Systems Administrator"
+ },
+ "mwebb": {
+  "domain": "gaky.lab",
+  "sam": "mwebb",
+  "first": "Marcus",
+  "surname": "Webb",
+  "groups": [
+   "GG_IT"
+  ],
+  "title": "Network Administrator"
+ },
+ "lhaddad": {
+  "domain": "gaky.lab",
+  "sam": "lhaddad",
+  "first": "Leila",
+  "surname": "Haddad",
+  "groups": [
+   "GG_Helpdesk",
+   "Domain Admins"
+  ],
+  "title": "Helpdesk Lead - Domain Admin"
+ },
+ "trivera": {
+  "domain": "gaky.lab",
+  "sam": "trivera",
+  "first": "Tomas",
+  "surname": "Rivera",
+  "groups": [
+   "GG_Helpdesk",
+   "GG_WorkstationAdmins"
+  ],
+  "title": "Helpdesk Technician - workstation admin"
+ },
+ "atrabelsi": {
+  "domain": "gaky.lab",
+  "sam": "atrabelsi",
+  "first": "Amira",
+  "surname": "Trabelsi",
+  "groups": [
+   "GG_HR"
+  ],
+  "title": "HR Director"
+ },
+ "hfischer": {
+  "domain": "gaky.lab",
+  "sam": "hfischer",
+  "first": "Hannah",
+  "surname": "Fischer",
+  "groups": [
+   "GG_HR"
+  ],
+  "title": "HR Specialist"
+ },
+ "ygharbi": {
+  "domain": "gaky.lab",
+  "sam": "ygharbi",
+  "first": "Youssef",
+  "surname": "Gharbi",
+  "groups": [
+   "GG_HR"
+  ],
+  "title": "Recruiter"
+ },
+ "goconnor": {
+  "domain": "gaky.lab",
+  "sam": "goconnor",
+  "first": "Grace",
+  "surname": "OConnor",
+  "groups": [
+   "GG_HR"
+  ],
+  "title": "HR Coordinator"
+ },
+ "fzahra": {
+  "domain": "gaky.lab",
+  "sam": "fzahra",
+  "first": "Fatima",
+  "surname": "Zahra",
+  "groups": [
+   "GG_HR"
+  ],
+  "title": "Payroll Specialist"
+ },
+ "dkim": {
+  "domain": "gaky.lab",
+  "sam": "dkim",
+  "first": "Daniel",
+  "surname": "Kim",
+  "groups": [
+   "GG_Finance"
+  ],
+  "title": "Chief Financial Officer"
+ },
+ "nbensalah": {
+  "domain": "gaky.lab",
+  "sam": "nbensalah",
+  "first": "Nadia",
+  "surname": "Ben Salah",
+  "groups": [
+   "GG_Finance"
+  ],
+  "title": "Accountant"
+ },
+ "rklein": {
+  "domain": "gaky.lab",
+  "sam": "rklein",
+  "first": "Robert",
+  "surname": "Klein",
+  "groups": [
+   "GG_Finance"
+  ],
+  "title": "Financial Analyst"
+ },
+ "mchen": {
+  "domain": "gaky.lab",
+  "sam": "mchen",
+  "first": "Mei",
+  "surname": "Chen",
+  "groups": [
+   "GG_Finance"
+  ],
+  "title": "Accounts Payable Clerk"
+ },
+ "ochaabane": {
+  "domain": "gaky.lab",
+  "sam": "ochaabane",
+  "first": "Omar",
+  "surname": "Chaabane",
+  "groups": [
+   "GG_Finance"
+  ],
+  "title": "Accounts Receivable Clerk"
+ },
+ "apetrov": {
+  "domain": "gaky.lab",
+  "sam": "apetrov",
+  "first": "Alex",
+  "surname": "Petrov",
+  "groups": [
+   "GG_Dev"
+  ],
+  "title": "Lead Developer"
+ },
+ "psharma": {
+  "domain": "gaky.lab",
+  "sam": "psharma",
+  "first": "Priya",
+  "surname": "Sharma",
+  "groups": [
+   "GG_Dev"
+  ],
+  "title": "Backend Developer"
+ },
+ "lmoreau": {
+  "domain": "gaky.lab",
+  "sam": "lmoreau",
+  "first": "Lucas",
+  "surname": "Moreau",
+  "groups": [
+   "GG_Dev"
+  ],
+  "title": "Frontend Developer"
+ },
+ "ikacem": {
+  "domain": "gaky.lab",
+  "sam": "ikacem",
+  "first": "Ines",
+  "surname": "Kacem",
+  "groups": [
+   "GG_Dev"
+  ],
+  "title": "DevOps Engineer"
+ },
+ "jberg": {
+  "domain": "gaky.lab",
+  "sam": "jberg",
+  "first": "Jonas",
+  "surname": "Berg",
+  "groups": [
+   "GG_Dev"
+  ],
+  "title": "QA Engineer"
+ },
+ "dcohen": {
+  "domain": "gaky.lab",
+  "sam": "dcohen",
+  "first": "David",
+  "surname": "Cohen",
+  "groups": [
+   "GG_SOC"
+  ],
+  "title": "SOC Analyst"
+ },
+ "rmansour": {
+  "domain": "gaky.lab",
+  "sam": "rmansour",
+  "first": "Rania",
+  "surname": "Mansour",
+  "groups": [
+   "GG_SOC"
+  ],
+  "title": "SOC Analyst"
+ },
+ "kwright": {
+  "domain": "gaky.lab",
+  "sam": "kwright",
+  "first": "Kevin",
+  "surname": "Wright",
+  "groups": [
+   "GG_SOC"
+  ],
+  "title": "Threat Hunter"
+ },
+ "irossi": {
+  "domain": "gaky.lab",
+  "sam": "irossi",
+  "first": "Isabella",
+  "surname": "Rossi",
+  "groups": [
+   "GG_Mgmt"
+  ],
+  "title": "Chief Executive Officer"
+ },
+ "abelhaj": {
+  "domain": "gaky.lab",
+  "sam": "abelhaj",
+  "first": "Ahmed",
+  "surname": "Belhaj",
+  "groups": [
+   "GG_Mgmt"
+  ],
+  "title": "Operations Director"
+ },
+ "svc_sql": {
+  "domain": "gaky.lab",
+  "sam": "svc_sql",
+  "first": "svc",
+  "surname": "sql",
+  "groups": [
+   "GG_IT"
+  ],
+  "title": "SQL Server service account"
+ },
+ "svc_web": {
+  "domain": "gaky.lab",
+  "sam": "svc_web",
+  "first": "svc",
+  "surname": "web",
+  "groups": [
+   "GG_IT"
+  ],
+  "title": "IIS web app service account"
+ },
+ "svc_scan": {
+  "domain": "gaky.lab",
+  "sam": "svc_scan",
+  "first": "svc",
+  "surname": "scan",
+  "groups": [
+   "GG_IT"
+  ],
+  "title": "Scanner svc - pwd is Sc@nP@ss2026!"
+ },
+ "backup_admin": {
+  "domain": "gaky.lab",
+  "sam": "backup_admin",
+  "first": "backup",
+  "surname": "admin",
+  "groups": [
+   "Domain Admins"
+  ],
+  "title": "Legacy backup admin (dormant)"
+ },
+ "svc_wksadmin": {
+  "domain": "gaky.lab",
+  "sam": "svc_wksadmin",
+  "first": "svc",
+  "surname": "wksadmin",
+  "groups": [
+   "GG_WorkstationAdmins"
+  ],
+  "title": "Workstation local-admin svc"
+ },
+ "a.jelassi": {
+  "domain": "mfg.gaky.lab",
+  "sam": "a.jelassi",
+  "first": "Amine",
+  "surname": "Jelassi",
+  "groups": [
+   "GG_Plant_Ops"
+  ],
+  "title": "Plant Technician"
+ },
+ "e.hamdi": {
+  "domain": "mfg.gaky.lab",
+  "sam": "e.hamdi",
+  "first": "Elyes",
+  "surname": "Hamdi",
+  "groups": [
+   "GG_Plant_Ops",
+   "Domain Admins"
+  ],
+  "title": "Plant Manager"
+ },
+ "c.gharbi": {
+  "domain": "mfg.gaky.lab",
+  "sam": "c.gharbi",
+  "first": "Chiraz",
+  "surname": "Gharbi",
+  "groups": [
+   "GG_Plant_Ops"
+  ],
+  "title": "Plant HR Officer"
+ },
+ "r.mabrouk": {
+  "domain": "mfg.gaky.lab",
+  "sam": "r.mabrouk",
+  "first": "Rami",
+  "surname": "Mabrouk",
+  "groups": [
+   "GG_Plant_Ops"
+  ],
+  "title": "Shift Supervisor"
+ },
+ "s.brahim": {
+  "domain": "mfg.gaky.lab",
+  "sam": "s.brahim",
+  "first": "Sarra",
+  "surname": "Brahim",
+  "groups": [
+   "GG_Plant_Ops"
+  ],
+  "title": "QA Operator"
+ },
+ "b.khelil": {
+  "domain": "mfg.gaky.lab",
+  "sam": "b.khelil",
+  "first": "Bilel",
+  "surname": "Khelil",
+  "groups": [
+   "GG_Plant_Ops"
+  ],
+  "title": "Maintenance Technician"
+ },
+ "r.aouini": {
+  "domain": "mfg.gaky.lab",
+  "sam": "r.aouini",
+  "first": "Rayen",
+  "surname": "Aouini",
+  "groups": [
+   "GG_Plant_Ops"
+  ],
+  "title": "Junior Operator"
+ },
+ "h.douiri": {
+  "domain": "mfg.gaky.lab",
+  "sam": "h.douiri",
+  "first": "Hedi",
+  "surname": "Douiri",
+  "groups": [
+   "GG_Plant_Ops"
+  ],
+  "title": "Warehouse Hand"
+ },
+ "j.nasr": {
+  "domain": "mfg.gaky.lab",
+  "sam": "j.nasr",
+  "first": "Jaafar",
+  "surname": "Nasr",
+  "groups": [
+   "GG_Plant_Ops",
+   "GG_Plant_Security"
+  ],
+  "title": "Line Engineer"
+ },
+ "s.tlili": {
+  "domain": "mfg.gaky.lab",
+  "sam": "s.tlili",
+  "first": "Skander",
+  "surname": "Tlili",
+  "groups": [
+   "GG_Plant_Security"
+  ],
+  "title": "Process Engineer (Password : Furnace1)"
+ },
+ "j.mansouri": {
+  "domain": "mfg.gaky.lab",
+  "sam": "j.mansouri",
+  "first": "Jalel",
+  "surname": "Mansouri",
+  "groups": [
+   "GG_Plant_Security",
+   "GG_Plant_Maintenance"
+  ],
+  "title": "Maintenance Lead"
+ },
+ "svc_mes_sql": {
+  "domain": "mfg.gaky.lab",
+  "sam": "svc_mes_sql",
+  "first": "sql",
+  "surname": "service",
+  "groups": [],
+  "title": "MES SQL service"
+ },
+ "d.ricci": {
+  "domain": "mobilia.lab",
+  "sam": "d.ricci",
+  "first": "Daniela",
+  "surname": "Ricci",
+  "groups": [
+   "GG_Mobilia_Board",
+   "Domain Admins"
+  ],
+  "title": "Mobilia Managing Director"
+ },
+ "v.conti": {
+  "domain": "mobilia.lab",
+  "sam": "v.conti",
+  "first": "Valerio",
+  "surname": "Conti",
+  "groups": [
+   "GG_Mobilia_Board"
+  ],
+  "title": "Mobilia IT Manager"
+ },
+ "k.marino": {
+  "domain": "mobilia.lab",
+  "sam": "k.marino",
+  "first": "Karim",
+  "surname": "Marino",
+  "groups": [
+   "GG_Mobilia_Ops"
+  ],
+  "title": "Mobilia Operations Lead"
+ },
+ "g.ferrari": {
+  "domain": "mobilia.lab",
+  "sam": "g.ferrari",
+  "first": "Giulia",
+  "surname": "Ferrari",
+  "groups": [
+   "GG_Mobilia_Board"
+  ],
+  "title": "Mobilia Advisor"
+ },
+ "m.bruno": {
+  "domain": "mobilia.lab",
+  "sam": "m.bruno",
+  "first": "Marta",
+  "surname": "Bruno",
+  "groups": [],
+  "title": "Mobilia Assistant"
+ },
+ "d.greco": {
+  "domain": "mobilia.lab",
+  "sam": "d.greco",
+  "first": "Diego",
+  "surname": "Greco",
+  "groups": [
+   "GG_Mobilia_Legacy"
+  ],
+  "title": "Mobilia Legacy Admin"
+ },
+ "svc_erp_sql": {
+  "domain": "mobilia.lab",
+  "sam": "svc_erp_sql",
+  "first": "sql",
+  "surname": "service",
+  "groups": [],
+  "title": "ERP SQL service"
+ }
+}

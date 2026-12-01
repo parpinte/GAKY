@@ -1,0 +1,26 @@
+---
+# gaky.elastic_agent_fleet — install a Fleet-MANAGED Elastic Agent on an endpoint and
+# enroll it to the Fleet Server on the ELK box. OS-aware. The agent fetches its policy's
+# enrollment token from Kibana at deploy time (via the control node), so no token is
+# stored in the config. Lab posture: --insecure (Fleet Server speaks plain HTTP).
+
+fleet_agent_version: "8.15.3"                       # == the stack / Fleet Server version
+fleet_server_host_ip: "10.12.50.16"
+fleet_url: "http://{{ fleet_server_host_ip }}:8220"
+fleet_kibana_url: "http://{{ fleet_server_host_ip }}:5601"
+fleet_es_user: elastic
+fleet_es_password: changeme
+
+# Policy selection: empty -> pick by OS. Override per-VM (role_vars) to pin a box to a
+# specific policy (e.g. a future domain_controller / nids policy).
+fleet_agent_policy_id: ""
+fleet_agent_policy_windows: gaky-windows
+fleet_agent_policy_linux: gaky-linux
+
+fleet_agent_install_sysmon: true                   # Windows: feed windows.sysmon_operational
+fleet_enable_powershell_logging: true              # Windows: feed windows.powershell_operational (4104/4103)
+
+elastic_agent_linux_tar_url: "https://artifacts.elastic.co/downloads/beats/elastic-agent/elastic-agent-{{ fleet_agent_version }}-linux-x86_64.tar.gz"
+elastic_agent_windows_zip_url: "https://artifacts.elastic.co/downloads/beats/elastic-agent/elastic-agent-{{ fleet_agent_version }}-windows-x86_64.zip"
+elastic_agent_sysmon_zip_url: "https://download.sysinternals.com/files/Sysmon.zip"
+elastic_agent_sysmon_config_url: "https://raw.githubusercontent.com/SwiftOnSecurity/sysmon-config/master/sysmonconfig-export.xml"

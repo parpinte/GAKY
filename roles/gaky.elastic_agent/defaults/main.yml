@@ -1,0 +1,139 @@
+---
+# ============================================================================
+# gaky.elastic_agent - ONE standalone Elastic Agent per box, shipping to the
+# existing Logstash Beats input (:5044). Replaces the four Beats
+# (Winlogbeat / Filebeat / Auditbeat / Packetbeat) with a single agent.
+#
+# Standalone (no Fleet Server, no enrollment): the agent is driven entirely by
+# a templated elastic-agent.yml, so the whole thing is 100% Ansible and works
+# on the allowlisted range network without reaching the Elastic Package
+# Registry. One OS-aware role: the same log_profile knob selects Windows event
+# channels OR Linux file inputs from the profile dictionaries below.
+# ============================================================================
+
+# ---- Global knobs (override per-VM in range-config role_vars) ----
+beats_version: "8.15.3"                     # == ELK stack version (agent aligns to it)
+beats_logstash_host: "10.12.40.16:5044"     # the ELK box's Logstash Beats input
+scenario_id: "baseline"                     # stamped on every event (dataset labeling)
+log_profile: "windows_generic"              # which profile below to apply (set per VM)
+
+# ---- Download sources (Elastic's official artifacts) ----
+elastic_agent_linux_deb_url: "https://artifacts.elastic.co/downloads/beats/elastic-agent/elastic-agent-{{ beats_version }}-amd64.deb"
+elastic_agent_windows_zip_url: "https://artifacts.elastic.co/downloads/beats/elastic-agent/elastic-agent-{{ beats_version }}-windows-x86_64.zip"
+elastic_agent_windows_install_dir: 'C:\Program Files\Elastic\Agent'
+
+# ---- Sysmon (Windows) - required to populate Microsoft-Windows-Sysmon/Operational ----
+elastic_agent_install_sysmon: true
+elastic_agent_sysmon_zip_url: "https://download.sysinternals.com/files/Sysmon.zip"
+elastic_agent_sysmon_config_url: "https://raw.githubusercontent.com/SwiftOnSecurity/sysmon-config/master/sysmonconfig-export.xml"
+
+# ---- Full-ECS enrichment ----
+# Events are ECS-normalised (event.category, process.command_line, powershell.file.*, ...) by the
+# official integration ingest pipelines. Those packages (system + windows) are installed centrally
+# by gaky.ludus_elk (elk_install_integrations), NOT here and NOT via Fleet - so the datasets below
+# just need to match the integrations' dataset names (system.* / windows.*) for the pipelines and
+# the prebuilt detection rules to apply.
+
+# ============================================================================
+# WINDOWS profiles  (winlog inputs; data_stream.dataset sets the target index)
+# Channels mirror the gaky.winlogbeat profiles 1:1 so the dataset is unchanged.
+# ============================================================================
+# Datasets MUST match the official Elastic integrations so the prebuilt rules match and the
+# integration ingest pipelines enrich the events: Sysmon/PowerShell = the WINDOWS integration
+# (windows.*), but the Security/System/Application channels = the SYSTEM integration (system.*).
+elastic_agent_win_base_channels:
+  - { name: "Microsoft-Windows-Sysmon/Operational",       dataset: "windows.sysmon_operational" }
+  - { name: "Microsoft-Windows-PowerShell/Operational",   dataset: "windows.powershell_operational" }
+  - { name: "Windows PowerShell",                         dataset: "windows.powershell" }
+  - { name: "System",                                     dataset: "system.system" }
+  - { name: "Application",                                dataset: "system.application" }
+
+elastic_agent_win_profiles:
+
+  domain_controller:
+    channels:
+      # AD attack-detection event IDs: Kerberos roasting/spray, auth, account &
+      # group management, computer accounts, object mod / DCSync, policy changes,
+      # audit-log-cleared. Same IDs as the winlogbeat domain_controller profile.
+      - name: "Security"
+        dataset: "system.security"
+        event_id: "4624, 4625, 4634, 4647, 4648, 4672, 4776, 4964,
+                   4768, 4769, 4771, 4772,
+                   4720, 4722, 4723, 4724, 4725, 4726, 4738, 4740, 4767, 4781,
+                   4727, 4728, 4729, 4731, 4732, 4733, 4737, 4754, 4755, 4756,
+                   4741, 4742, 4743,
+                   4662, 5136, 5137, 5141,
+                   4670, 4703, 4704, 4739, 1102"
+      - { name: "Directory Service",                            dataset: "windows.directory_service" }
+      - { name: "Microsoft-Windows-DNS-Server/Operational",     dataset: "windows.dns_server" }
+
+  workstation:
+    channels:
+      - name: "Security"
+        dataset: "system.security"
+        event_id: "4624, 4625, 4634, 4648, 4672, 4688, 4720, 4728, 4732, 4740, 1102"
+      - { name: "Microsoft-Windows-TerminalServices-LocalSessionManager/Operational", dataset: "windows.rdp" }
+      - { name: "Microsoft-Windows-Windows Defender/Operational",                      dataset: "windows.defender" }
+      - { name: "Microsoft-Windows-TaskScheduler/Operational",                         dataset: "windows.taskscheduler" }
+
+  windows_generic:        # base channels only (member servers with no special role)
+    channels: []
+
+# ============================================================================
+# LINUX profiles  (filestream inputs; dataset sets the target index)
+# Inputs mirror the gaky.filebeat profiles 1:1.
+# ============================================================================
+elastic_agent_linux_base_inputs:
+  - { source: "syslog", dataset: "system.syslog", paths: ["/var/log/syslog"] }
+  - { source: "auth",   dataset: "system.auth",   paths: ["/var/log/auth.log"] }
+
+# ---- Process-execution (execve) auditing on EVERY Linux box ----
+# The Beats->Elastic Agent migration dropped Auditbeat, so execve was no longer collected.
+# This re-adds it via the agent's native 'audit/auditd' input (kernel audit netlink, exactly
+# what Auditbeat did) -> dataset auditd_manager.auditd (the "Auditd Manager" integration, which
+# gaky.ludus_elk installs for parsing + ECS: process.*, event.category=process, auditd.*).
+# The agent runs as root and loads these rules into the kernel; the auditd DAEMON must be
+# stopped (only one owner of the audit netlink) - linux.yml disables it.
+elastic_agent_collect_execve: true
+elastic_agent_auditd_rules: |
+  -D
+  -b 8192
+  -a always,exit -F arch=b64 -S execve,execveat -k exec
+  -a always,exit -F arch=b32 -S execve,execveat -k exec
+
+elastic_agent_linux_profiles:
+
+  dns_server:
+    ensure_bind_logging: true
+    inputs:
+      - { source: "bind_query", dataset: "network.bind_query", paths: ["/var/log/named/query.log"] }
+
+  mail_server:
+    inputs:
+      - { source: "mail_container", dataset: "system.mail", paths: ["/var/lib/docker/containers/*/*-json.log"] }
+
+  file_server:
+    inputs:
+      - { source: "opencloud_container", dataset: "system.fileserver", paths: ["/var/lib/docker/containers/*/*-json.log"] }
+
+  nids:                    # Suricata IDS: ship RAW eve.json lines (do NOT ndjson-parse here).
+    inputs:                # The official Suricata integration pipeline (logs-suricata.eve) parses
+      - { source: "suricata_eve", dataset: "suricata.eve", paths: ["/var/log/suricata/eve.json"], preserve_original: true }
+                           # event.original -> suricata.eve + ECS. If we ndjson-parse at the edge,
+                           # event.original is absent and the pipeline's json processor fails.
+
+  web_app:                 # GAKY vulnerable web target: self-labelling JSON access log.
+    inputs:                # Custom app (no official integration) - stored + queried as-is; the
+      - { source: "gaky_web", dataset: "web.gaky_access", paths: ["/opt/gaky/logs/gaky_access.log"], ndjson: true }
+                           # fields (gaky_endpoint_id, gaky_vuln_class, src_ip, path, ...) join
+                           # to ground_truth.yaml for supervised labeling.
+
+  wazuh_manager:           # Wazuh manager: ship its alerts.json (NDJSON) to ELK as wazuh.alerts.
+    inputs:                # No official integration for this dataset, so edge-parse is fine (like web_app).
+      - { source: "wazuh_alerts", dataset: "wazuh.alerts", paths: ["/var/ossec/logs/alerts/alerts.json"], ndjson: true }
+
+  linux_server:            # base inputs only
+    inputs: []
+
+# ---- BIND query logging (dns_server profile) ----
+elastic_agent_bind_log_dir: /var/log/named

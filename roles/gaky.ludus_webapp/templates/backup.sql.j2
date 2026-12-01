@@ -1,0 +1,27 @@
+-- {{ ansible_managed }}
+-- legacy credential export (INTERNAL - do not distribute)
+-- Deliberate LAB plant: leaks only weak, non-privileged domain users so that
+-- reaching Domain Admin requires the AD privilege-escalation path.
+
+-- drop any previously-planted privileged loot so a re-run cleans up
+DROP TABLE IF EXISTS api_tokens;
+DROP TABLE IF EXISTS credentials_backup;
+DROP TABLE IF EXISTS app_config;
+
+CREATE TABLE credentials_backup (
+  id INT AUTO_INCREMENT PRIMARY KEY, username VARCHAR(64), password VARCHAR(128),
+  email VARCHAR(128), role VARCHAR(64), domain VARCHAR(64), notes VARCHAR(255));
+INSERT INTO credentials_backup (username,password,email,role,domain,notes) VALUES
+{% for c in gaky_web_loot_creds %}
+  ('{{ c.username }}','{{ c.password }}','{{ c.email }}','{{ c.role }}','{{ c.domain }}','{{ c.notes }}'){{ ";" if loop.last else "," }}
+{% endfor %}
+
+CREATE TABLE app_config (
+  id INT AUTO_INCREMENT PRIMARY KEY, ckey VARCHAR(64), cvalue VARCHAR(255), note VARCHAR(255));
+-- Local app config only. NO LDAP bind / privileged secret (escalation must come from AD).
+INSERT INTO app_config (ckey,cvalue,note) VALUES
+  ('db_host','127.0.0.1','app MySQL'),
+  ('db_user','{{ gaky_web_db_user }}','db user'),
+  ('db_pass','{{ gaky_web_db_pass }}','db password'),
+  ('dc_host','{{ gaky_web_dc_ip }}','domain controller DC01 (auth target)'),
+  ('vpn_note','vpn.gaky.eu - VPN password == your AD password','remote access');

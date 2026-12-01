@@ -1,0 +1,2672 @@
+[
+ {
+  "sam": "g.dubois",
+  "domain": "gaky.lab",
+  "upn": "g.dubois@gaky.lab",
+  "display_name": "Georges Dubois",
+  "department": "Finance",
+  "title": "Finance Director",
+  "seniority": 4,
+  "ad_groups": [
+   "GG_Finance_Board"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 3.2,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 447944144,
+  "manager_sam": null
+ },
+ {
+  "sam": "p.laurent",
+  "domain": "gaky.lab",
+  "upn": "p.laurent@gaky.lab",
+  "display_name": "Pierre Laurent",
+  "department": "Finance",
+  "title": "Financial Controller",
+  "seniority": 3,
+  "ad_groups": [
+   "GG_Finance_Board"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.9,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 230626962,
+  "manager_sam": "c.vandamme"
+ },
+ {
+  "sam": "c.vandamme",
+  "domain": "gaky.lab",
+  "upn": "c.vandamme@gaky.lab",
+  "display_name": "Claire Vandamme",
+  "department": "Finance",
+  "title": "Finance VP",
+  "seniority": 4,
+  "ad_groups": [
+   "GG_Finance_Board",
+   "GG_Executives",
+   "Domain Admins",
+   "GG_IT_Steering"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 3.2,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 1950229873,
+  "manager_sam": null
+ },
+ {
+  "sam": "t.moreau",
+  "domain": "gaky.lab",
+  "upn": "t.moreau@gaky.lab",
+  "display_name": "Thomas Moreau",
+  "department": "Finance",
+  "title": "Financial Analyst",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_Finance_Board"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 1951060584,
+  "manager_sam": "c.vandamme"
+ },
+ {
+  "sam": "r.beckers",
+  "domain": "gaky.lab",
+  "upn": "r.beckers@gaky.lab",
+  "display_name": "Robert Beckers",
+  "department": "Executive",
+  "title": "Chief Executive Officer",
+  "seniority": 5,
+  "ad_groups": [
+   "GG_Executives",
+   "Domain Admins",
+   "GG_IT_Steering",
+   "Protected Users"
+  ],
+  "machine_id": "08d3e08f-b878-468c-ba46-bc31f08cdeb0",
+  "machine_name": "hq-ws-exec01",
+  "current_username": "r.beckers",
+  "is_persona": true,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 3.5,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.45,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 140,
+  "seed": 947855722,
+  "manager_sam": null
+ },
+ {
+  "sam": "j.beckers",
+  "domain": "gaky.lab",
+  "upn": "j.beckers@gaky.lab",
+  "display_name": "Julien Beckers",
+  "department": "Finance",
+  "title": "Sales Lead",
+  "seniority": 3,
+  "ad_groups": [
+   "GG_Executives",
+   "GG_Finance_Board"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.9,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 2083113426,
+  "manager_sam": "c.vandamme"
+ },
+ {
+  "sam": "r.declercq",
+  "domain": "gaky.lab",
+  "upn": "r.declercq@gaky.lab",
+  "display_name": "Renaud Declercq",
+  "department": "Executive",
+  "title": "Marketing Director",
+  "seniority": 4,
+  "ad_groups": [
+   "GG_Executives",
+   "GG_IT_Steering"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 3.2,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.45,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 140,
+  "seed": 1635102757,
+  "manager_sam": "dkim"
+ },
+ {
+  "sam": "s.declercq",
+  "domain": "gaky.lab",
+  "upn": "s.declercq@gaky.lab",
+  "display_name": "Stefan Declercq",
+  "department": "Executive",
+  "title": "Chief Operating Officer",
+  "seniority": 5,
+  "ad_groups": [
+   "GG_Executives",
+   "GG_IT_Steering"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 3.5,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.45,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 140,
+  "seed": 1631281870,
+  "manager_sam": null
+ },
+ {
+  "sam": "p.baudoin",
+  "domain": "gaky.lab",
+  "upn": "p.baudoin@gaky.lab",
+  "display_name": "Philippe Baudoin",
+  "department": "Dev",
+  "title": "Business Development",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_IT_Steering"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 220,
+  "seed": 2101415290,
+  "manager_sam": "apetrov"
+ },
+ {
+  "sam": "v.leroy",
+  "domain": "gaky.lab",
+  "upn": "v.leroy@gaky.lab",
+  "display_name": "Victor Leroy",
+  "department": "General",
+  "title": "Head of IT Security",
+  "seniority": 4,
+  "ad_groups": [
+   "GG_IT_Steering"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 3.2,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 549539086,
+  "manager_sam": null
+ },
+ {
+  "sam": "m.peeters",
+  "domain": "gaky.lab",
+  "upn": "m.peeters@gaky.lab",
+  "display_name": "Marc Peeters",
+  "department": "General",
+  "title": "IT Systems Elder",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_IT_Steering"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 171599408,
+  "manager_sam": "abelhaj"
+ },
+ {
+  "sam": "kbouazizi",
+  "domain": "gaky.lab",
+  "upn": "kbouazizi@gaky.lab",
+  "display_name": "Karim Bouazizi",
+  "department": "IT",
+  "title": "IT Manager",
+  "seniority": 3,
+  "ad_groups": [
+   "GG_IT"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.9,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 1942717346,
+  "manager_sam": null
+ },
+ {
+  "sam": "snguyen",
+  "domain": "gaky.lab",
+  "upn": "snguyen@gaky.lab",
+  "display_name": "Sophie Nguyen",
+  "department": "IT",
+  "title": "Systems Administrator",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_IT"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 1640271720,
+  "manager_sam": "kbouazizi"
+ },
+ {
+  "sam": "mwebb",
+  "domain": "gaky.lab",
+  "upn": "mwebb@gaky.lab",
+  "display_name": "Marcus Webb",
+  "department": "IT",
+  "title": "Network Administrator",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_IT"
+  ],
+  "machine_id": "552b98cb-62b5-40c7-8cdb-ba39b76e8070",
+  "machine_name": "hq-ws-it01",
+  "current_username": "mwebb",
+  "is_persona": true,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 474445797,
+  "manager_sam": "kbouazizi"
+ },
+ {
+  "sam": "lhaddad",
+  "domain": "gaky.lab",
+  "upn": "lhaddad@gaky.lab",
+  "display_name": "Leila Haddad",
+  "department": "General",
+  "title": "Helpdesk Lead - Domain Admin",
+  "seniority": 3,
+  "ad_groups": [
+   "GG_Helpdesk",
+   "Domain Admins"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.9,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 136676532,
+  "manager_sam": "abelhaj"
+ },
+ {
+  "sam": "trivera",
+  "domain": "gaky.lab",
+  "upn": "trivera@gaky.lab",
+  "display_name": "Tomas Rivera",
+  "department": "General",
+  "title": "Helpdesk Technician - workstation admin",
+  "seniority": 1,
+  "ad_groups": [
+   "GG_Helpdesk",
+   "GG_WorkstationAdmins"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.3,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 640903950,
+  "manager_sam": "abelhaj"
+ },
+ {
+  "sam": "atrabelsi",
+  "domain": "gaky.lab",
+  "upn": "atrabelsi@gaky.lab",
+  "display_name": "Amira Trabelsi",
+  "department": "HR",
+  "title": "HR Director",
+  "seniority": 4,
+  "ad_groups": [
+   "GG_HR"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 3.2,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 1728511094,
+  "manager_sam": null
+ },
+ {
+  "sam": "hfischer",
+  "domain": "gaky.lab",
+  "upn": "hfischer@gaky.lab",
+  "display_name": "Hannah Fischer",
+  "department": "HR",
+  "title": "HR Specialist",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_HR"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 130570352,
+  "manager_sam": "atrabelsi"
+ },
+ {
+  "sam": "ygharbi",
+  "domain": "gaky.lab",
+  "upn": "ygharbi@gaky.lab",
+  "display_name": "Youssef Gharbi",
+  "department": "HR",
+  "title": "Recruiter",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_HR"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 904704427,
+  "manager_sam": "atrabelsi"
+ },
+ {
+  "sam": "goconnor",
+  "domain": "gaky.lab",
+  "upn": "goconnor@gaky.lab",
+  "display_name": "Grace OConnor",
+  "department": "HR",
+  "title": "HR Coordinator",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_HR"
+  ],
+  "machine_id": "a84889ea-0a50-4990-82a2-793afe2e8645",
+  "machine_name": "hq-ws-hr01",
+  "current_username": "goconnor",
+  "is_persona": true,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 402178121,
+  "manager_sam": "atrabelsi"
+ },
+ {
+  "sam": "fzahra",
+  "domain": "gaky.lab",
+  "upn": "fzahra@gaky.lab",
+  "display_name": "Fatima Zahra",
+  "department": "HR",
+  "title": "Payroll Specialist",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_HR"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 1961327481,
+  "manager_sam": "atrabelsi"
+ },
+ {
+  "sam": "dkim",
+  "domain": "gaky.lab",
+  "upn": "dkim@gaky.lab",
+  "display_name": "Daniel Kim",
+  "department": "Executive",
+  "title": "Chief Financial Officer",
+  "seniority": 5,
+  "ad_groups": [
+   "GG_Finance"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 3.5,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.45,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 140,
+  "seed": 378596919,
+  "manager_sam": null
+ },
+ {
+  "sam": "nbensalah",
+  "domain": "gaky.lab",
+  "upn": "nbensalah@gaky.lab",
+  "display_name": "Nadia Ben Salah",
+  "department": "Finance",
+  "title": "Accountant",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_Finance"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 297647643,
+  "manager_sam": "c.vandamme"
+ },
+ {
+  "sam": "rklein",
+  "domain": "gaky.lab",
+  "upn": "rklein@gaky.lab",
+  "display_name": "Robert Klein",
+  "department": "Finance",
+  "title": "Financial Analyst",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_Finance"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 1098584312,
+  "manager_sam": "c.vandamme"
+ },
+ {
+  "sam": "mchen",
+  "domain": "gaky.lab",
+  "upn": "mchen@gaky.lab",
+  "display_name": "Mei Chen",
+  "department": "Finance",
+  "title": "Accounts Payable Clerk",
+  "seniority": 1,
+  "ad_groups": [
+   "GG_Finance"
+  ],
+  "machine_id": "fd0b6fb1-c0d7-4e49-b1d2-5923c2d8ba7e",
+  "machine_name": "hq-ws-fin01",
+  "current_username": "mchen",
+  "is_persona": true,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.3,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 2077925023,
+  "manager_sam": "c.vandamme"
+ },
+ {
+  "sam": "ochaabane",
+  "domain": "gaky.lab",
+  "upn": "ochaabane@gaky.lab",
+  "display_name": "Omar Chaabane",
+  "department": "Finance",
+  "title": "Accounts Receivable Clerk",
+  "seniority": 1,
+  "ad_groups": [
+   "GG_Finance"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.3,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 1098789881,
+  "manager_sam": "c.vandamme"
+ },
+ {
+  "sam": "apetrov",
+  "domain": "gaky.lab",
+  "upn": "apetrov@gaky.lab",
+  "display_name": "Alex Petrov",
+  "department": "Dev",
+  "title": "Lead Developer",
+  "seniority": 3,
+  "ad_groups": [
+   "GG_Dev"
+  ],
+  "machine_id": "fbeea642-bf43-41b5-bab8-5626085fde6b",
+  "machine_name": "hq-ws-dev01",
+  "current_username": "apetrov",
+  "is_persona": true,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.9,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 220,
+  "seed": 38573148,
+  "manager_sam": null
+ },
+ {
+  "sam": "psharma",
+  "domain": "gaky.lab",
+  "upn": "psharma@gaky.lab",
+  "display_name": "Priya Sharma",
+  "department": "Dev",
+  "title": "Backend Developer",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_Dev"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 220,
+  "seed": 84577346,
+  "manager_sam": "apetrov"
+ },
+ {
+  "sam": "lmoreau",
+  "domain": "gaky.lab",
+  "upn": "lmoreau@gaky.lab",
+  "display_name": "Lucas Moreau",
+  "department": "Dev",
+  "title": "Frontend Developer",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_Dev"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 220,
+  "seed": 1780736017,
+  "manager_sam": "apetrov"
+ },
+ {
+  "sam": "ikacem",
+  "domain": "gaky.lab",
+  "upn": "ikacem@gaky.lab",
+  "display_name": "Ines Kacem",
+  "department": "Dev",
+  "title": "DevOps Engineer",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_Dev"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 220,
+  "seed": 1506934162,
+  "manager_sam": "apetrov"
+ },
+ {
+  "sam": "jberg",
+  "domain": "gaky.lab",
+  "upn": "jberg@gaky.lab",
+  "display_name": "Jonas Berg",
+  "department": "Dev",
+  "title": "QA Engineer",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_Dev"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 220,
+  "seed": 1072353218,
+  "manager_sam": "apetrov"
+ },
+ {
+  "sam": "dcohen",
+  "domain": "gaky.lab",
+  "upn": "dcohen@gaky.lab",
+  "display_name": "David Cohen",
+  "department": "SOC",
+  "title": "SOC Analyst",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_SOC"
+  ],
+  "machine_id": "9bc59d8d-ebb5-417f-a78a-cd0b0dacf9ca",
+  "machine_name": "hq-ws-soc01",
+  "current_username": "dcohen",
+  "is_persona": true,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 675758851,
+  "manager_sam": null
+ },
+ {
+  "sam": "rmansour",
+  "domain": "gaky.lab",
+  "upn": "rmansour@gaky.lab",
+  "display_name": "Rania Mansour",
+  "department": "SOC",
+  "title": "SOC Analyst",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_SOC"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 2051918408,
+  "manager_sam": null
+ },
+ {
+  "sam": "kwright",
+  "domain": "gaky.lab",
+  "upn": "kwright@gaky.lab",
+  "display_name": "Kevin Wright",
+  "department": "HR",
+  "title": "Threat Hunter",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_SOC"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 273906437,
+  "manager_sam": "atrabelsi"
+ },
+ {
+  "sam": "irossi",
+  "domain": "gaky.lab",
+  "upn": "irossi@gaky.lab",
+  "display_name": "Isabella Rossi",
+  "department": "Executive",
+  "title": "Chief Executive Officer",
+  "seniority": 5,
+  "ad_groups": [
+   "GG_Mgmt"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 3.5,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.45,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 140,
+  "seed": 428973820,
+  "manager_sam": null
+ },
+ {
+  "sam": "abelhaj",
+  "domain": "gaky.lab",
+  "upn": "abelhaj@gaky.lab",
+  "display_name": "Ahmed Belhaj",
+  "department": "General",
+  "title": "Operations Director",
+  "seniority": 4,
+  "ad_groups": [
+   "GG_Mgmt"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 3.2,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 1994816630,
+  "manager_sam": null
+ },
+ {
+  "sam": "svc_sql",
+  "domain": "gaky.lab",
+  "upn": "svc_sql@gaky.lab",
+  "display_name": "svc sql",
+  "department": "IT",
+  "title": "SQL Server service account",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_IT"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 1383973955,
+  "manager_sam": "kbouazizi"
+ },
+ {
+  "sam": "svc_web",
+  "domain": "gaky.lab",
+  "upn": "svc_web@gaky.lab",
+  "display_name": "svc web",
+  "department": "IT",
+  "title": "IIS web app service account",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_IT"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 1396723747,
+  "manager_sam": "kbouazizi"
+ },
+ {
+  "sam": "svc_scan",
+  "domain": "gaky.lab",
+  "upn": "svc_scan@gaky.lab",
+  "display_name": "svc scan",
+  "department": "IT",
+  "title": "Scanner svc - pwd is Sc@nP@ss2026!",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_IT"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 476512241,
+  "manager_sam": "kbouazizi"
+ },
+ {
+  "sam": "backup_admin",
+  "domain": "gaky.lab",
+  "upn": "backup_admin@gaky.lab",
+  "display_name": "backup admin",
+  "department": "General",
+  "title": "Legacy backup admin (dormant)",
+  "seniority": 2,
+  "ad_groups": [
+   "Domain Admins"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 61416644,
+  "manager_sam": "abelhaj"
+ },
+ {
+  "sam": "svc_wksadmin",
+  "domain": "gaky.lab",
+  "upn": "svc_wksadmin@gaky.lab",
+  "display_name": "svc wksadmin",
+  "department": "General",
+  "title": "Workstation local-admin svc",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_WorkstationAdmins"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 1987375574,
+  "manager_sam": "abelhaj"
+ },
+ {
+  "sam": "a.jelassi",
+  "domain": "mfg.gaky.lab",
+  "upn": "a.jelassi@mfg.gaky.lab",
+  "display_name": "Amine Jelassi",
+  "department": "Manufacturing",
+  "title": "Plant Technician",
+  "seniority": 1,
+  "ad_groups": [
+   "GG_Plant_Ops"
+  ],
+  "machine_id": "c7c6dd72-c2cf-4f71-9aeb-40d5515e1586",
+  "machine_name": "mfg-ws-ops01",
+  "current_username": "a.jelassi",
+  "is_persona": true,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.3,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.2,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 180,
+  "seed": 1937475378,
+  "manager_sam": "e.hamdi"
+ },
+ {
+  "sam": "e.hamdi",
+  "domain": "mfg.gaky.lab",
+  "upn": "e.hamdi@mfg.gaky.lab",
+  "display_name": "Elyes Hamdi",
+  "department": "Manufacturing",
+  "title": "Plant Manager",
+  "seniority": 3,
+  "ad_groups": [
+   "GG_Plant_Ops",
+   "Domain Admins"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.9,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.2,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 180,
+  "seed": 309849839,
+  "manager_sam": null
+ },
+ {
+  "sam": "c.gharbi",
+  "domain": "mfg.gaky.lab",
+  "upn": "c.gharbi@mfg.gaky.lab",
+  "display_name": "Chiraz Gharbi",
+  "department": "HR",
+  "title": "Plant HR Officer",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_Plant_Ops"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 458277745,
+  "manager_sam": null
+ },
+ {
+  "sam": "r.mabrouk",
+  "domain": "mfg.gaky.lab",
+  "upn": "r.mabrouk@mfg.gaky.lab",
+  "display_name": "Rami Mabrouk",
+  "department": "Manufacturing",
+  "title": "Shift Supervisor",
+  "seniority": 3,
+  "ad_groups": [
+   "GG_Plant_Ops"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.9,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.2,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 180,
+  "seed": 928316523,
+  "manager_sam": null
+ },
+ {
+  "sam": "s.brahim",
+  "domain": "mfg.gaky.lab",
+  "upn": "s.brahim@mfg.gaky.lab",
+  "display_name": "Sarra Brahim",
+  "department": "Manufacturing",
+  "title": "QA Operator",
+  "seniority": 1,
+  "ad_groups": [
+   "GG_Plant_Ops"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.3,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.2,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 180,
+  "seed": 361133913,
+  "manager_sam": "e.hamdi"
+ },
+ {
+  "sam": "b.khelil",
+  "domain": "mfg.gaky.lab",
+  "upn": "b.khelil@mfg.gaky.lab",
+  "display_name": "Bilel Khelil",
+  "department": "Manufacturing",
+  "title": "Maintenance Technician",
+  "seniority": 1,
+  "ad_groups": [
+   "GG_Plant_Ops"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.3,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.2,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 180,
+  "seed": 1360365444,
+  "manager_sam": "e.hamdi"
+ },
+ {
+  "sam": "r.aouini",
+  "domain": "mfg.gaky.lab",
+  "upn": "r.aouini@mfg.gaky.lab",
+  "display_name": "Rayen Aouini",
+  "department": "Manufacturing",
+  "title": "Junior Operator",
+  "seniority": 1,
+  "ad_groups": [
+   "GG_Plant_Ops"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.3,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.2,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 180,
+  "seed": 736953952,
+  "manager_sam": "e.hamdi"
+ },
+ {
+  "sam": "h.douiri",
+  "domain": "mfg.gaky.lab",
+  "upn": "h.douiri@mfg.gaky.lab",
+  "display_name": "Hedi Douiri",
+  "department": "Manufacturing",
+  "title": "Warehouse Hand",
+  "seniority": 1,
+  "ad_groups": [
+   "GG_Plant_Ops"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.3,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.2,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 180,
+  "seed": 1923181216,
+  "manager_sam": "e.hamdi"
+ },
+ {
+  "sam": "j.nasr",
+  "domain": "mfg.gaky.lab",
+  "upn": "j.nasr@mfg.gaky.lab",
+  "display_name": "Jaafar Nasr",
+  "department": "Manufacturing",
+  "title": "Line Engineer",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_Plant_Ops",
+   "GG_Plant_Security"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.2,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 180,
+  "seed": 1568839820,
+  "manager_sam": "e.hamdi"
+ },
+ {
+  "sam": "s.tlili",
+  "domain": "mfg.gaky.lab",
+  "upn": "s.tlili@mfg.gaky.lab",
+  "display_name": "Skander Tlili",
+  "department": "Manufacturing",
+  "title": "Process Engineer (Password : Furnace1)",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_Plant_Security"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.2,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 180,
+  "seed": 1329860652,
+  "manager_sam": "e.hamdi"
+ },
+ {
+  "sam": "j.mansouri",
+  "domain": "mfg.gaky.lab",
+  "upn": "j.mansouri@mfg.gaky.lab",
+  "display_name": "Jalel Mansouri",
+  "department": "Manufacturing",
+  "title": "Maintenance Lead",
+  "seniority": 3,
+  "ad_groups": [
+   "GG_Plant_Security",
+   "GG_Plant_Maintenance"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.9,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.2,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 180,
+  "seed": 377359033,
+  "manager_sam": null
+ },
+ {
+  "sam": "svc_mes_sql",
+  "domain": "mfg.gaky.lab",
+  "upn": "svc_mes_sql@mfg.gaky.lab",
+  "display_name": "sql service",
+  "department": "Manufacturing",
+  "title": "MES SQL service",
+  "seniority": 2,
+  "ad_groups": [],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.2,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 180,
+  "seed": 366732211,
+  "manager_sam": "e.hamdi"
+ },
+ {
+  "sam": "d.ricci",
+  "domain": "mobilia.lab",
+  "upn": "d.ricci@mobilia.lab",
+  "display_name": "Daniela Ricci",
+  "department": "Executive",
+  "title": "Mobilia Managing Director",
+  "seniority": 5,
+  "ad_groups": [
+   "GG_Mobilia_Board",
+   "Domain Admins"
+  ],
+  "machine_id": "8673acd1-dcc8-4aff-9a0e-fc3419a1087f",
+  "machine_name": "mob-ws-erp01",
+  "current_username": "d.ricci",
+  "is_persona": true,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 3.5,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.45,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 140,
+  "seed": 1024372525,
+  "manager_sam": null
+ },
+ {
+  "sam": "v.conti",
+  "domain": "mobilia.lab",
+  "upn": "v.conti@mobilia.lab",
+  "display_name": "Valerio Conti",
+  "department": "Executive",
+  "title": "Mobilia IT Manager",
+  "seniority": 3,
+  "ad_groups": [
+   "GG_Mobilia_Board"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.9,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.45,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 140,
+  "seed": 529365634,
+  "manager_sam": "d.ricci"
+ },
+ {
+  "sam": "k.marino",
+  "domain": "mobilia.lab",
+  "upn": "k.marino@mobilia.lab",
+  "display_name": "Karim Marino",
+  "department": "Mobilia",
+  "title": "Mobilia Operations Lead",
+  "seniority": 3,
+  "ad_groups": [
+   "GG_Mobilia_Ops"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.9,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.25,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 805906176,
+  "manager_sam": null
+ },
+ {
+  "sam": "g.ferrari",
+  "domain": "mobilia.lab",
+  "upn": "g.ferrari@mobilia.lab",
+  "display_name": "Giulia Ferrari",
+  "department": "Executive",
+  "title": "Mobilia Advisor",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_Mobilia_Board"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.45,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 140,
+  "seed": 25496448,
+  "manager_sam": "d.ricci"
+ },
+ {
+  "sam": "m.bruno",
+  "domain": "mobilia.lab",
+  "upn": "m.bruno@mobilia.lab",
+  "display_name": "Marta Bruno",
+  "department": "Mobilia",
+  "title": "Mobilia Assistant",
+  "seniority": 1,
+  "ad_groups": [],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.3,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.25,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 587927413,
+  "manager_sam": "k.marino"
+ },
+ {
+  "sam": "d.greco",
+  "domain": "mobilia.lab",
+  "upn": "d.greco@mobilia.lab",
+  "display_name": "Diego Greco",
+  "department": "Mobilia",
+  "title": "Mobilia Legacy Admin",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_Mobilia_Legacy"
+  ],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.25,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 1586066588,
+  "manager_sam": "k.marino"
+ },
+ {
+  "sam": "svc_erp_sql",
+  "domain": "mobilia.lab",
+  "upn": "svc_erp_sql@mobilia.lab",
+  "display_name": "sql service",
+  "department": "Mobilia",
+  "title": "ERP SQL service",
+  "seniority": 2,
+  "ad_groups": [],
+  "machine_id": null,
+  "machine_name": null,
+  "current_username": null,
+  "is_persona": false,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.25,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 906756305,
+  "manager_sam": "k.marino"
+ },
+ {
+  "sam": "c.rizzo",
+  "domain": "mobilia.lab",
+  "upn": "c.rizzo@mobilia.lab",
+  "display_name": "Chiara Rizzo",
+  "department": "Executive",
+  "title": "Mobilia Board Member",
+  "seniority": 4,
+  "ad_groups": [
+   "GG_Mobilia_Board"
+  ],
+  "machine_id": "e9f2dc23-607e-4102-b85e-13e5a9816ac5",
+  "machine_name": "mob-ws-board01",
+  "current_username": "c.rizzo",
+  "is_persona": true,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 3.2,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.45,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 140,
+  "seed": 970069602,
+  "manager_sam": "d.ricci"
+ },
+ {
+  "sam": "r.galli",
+  "domain": "mobilia.lab",
+  "upn": "r.galli@mobilia.lab",
+  "display_name": "Roberto Galli",
+  "department": "Mobilia",
+  "title": "Mobilia Operations",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_Mobilia_Ops"
+  ],
+  "machine_id": "df935571-b676-4204-b66e-f682f683e2b3",
+  "machine_name": "mob-ws-ops01",
+  "current_username": "r.galli",
+  "is_persona": true,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.25,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 113475855,
+  "manager_sam": "k.marino"
+ },
+ {
+  "sam": "g.longo",
+  "domain": "mobilia.lab",
+  "upn": "g.longo@mobilia.lab",
+  "display_name": "Giulia Longo",
+  "department": "Mobilia",
+  "title": "Mobilia Legacy Admin",
+  "seniority": 2,
+  "ad_groups": [
+   "GG_Mobilia_Legacy"
+  ],
+  "machine_id": "cdc3f65b-d37a-4be4-97c8-d292c8ff9e16",
+  "machine_name": "mob-ws-legacy01",
+  "current_username": "g.longo",
+  "is_persona": true,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.25,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 190,
+  "seed": 563167273,
+  "manager_sam": "k.marino"
+ },
+ {
+  "sam": "dev_gaky_dev_1",
+  "domain": "local",
+  "upn": null,
+  "display_name": "Developer (gaky-dev-1)",
+  "department": "Dev",
+  "title": "Developer",
+  "seniority": 2,
+  "ad_groups": [],
+  "machine_id": "e518d707-cb6b-4ea4-8915-069fb67b7fbb",
+  "machine_name": "gaky-dev-1",
+  "current_username": "developer",
+  "is_persona": true,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 220,
+  "seed": 1004510155,
+  "manager_sam": null
+ },
+ {
+  "sam": "dev_gaky_dev_2",
+  "domain": "local",
+  "upn": null,
+  "display_name": "Developer (gaky-dev-2)",
+  "department": "Dev",
+  "title": "Developer",
+  "seniority": 2,
+  "ad_groups": [],
+  "machine_id": "75d4a5ba-d063-4c6b-a847-75e4ef0a2f59",
+  "machine_name": "gaky-dev-2",
+  "current_username": "developer",
+  "is_persona": true,
+  "latency": {
+   "dist": "lognormal",
+   "mu": 2.6,
+   "sigma": 0.9,
+   "min_min": 1,
+   "max_min": 480
+  },
+  "curve": {
+   "tz": "Europe/Brussels",
+   "work_start": "08:30",
+   "work_end": "18:00",
+   "lunch": "12:30-13:30",
+   "idle_weight": 0.35,
+   "peak_hours": [
+    9,
+    10,
+    11,
+    14,
+    15,
+    16
+   ]
+  },
+  "budget": 220,
+  "seed": 2144212548,
+  "manager_sam": null
+ }
+]

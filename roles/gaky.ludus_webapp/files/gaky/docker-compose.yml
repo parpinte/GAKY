@@ -1,0 +1,35 @@
+# GAKY vulnerable app + MySQL. LAB / ISOLATED NETWORK ONLY.
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: gaky
+      MYSQL_USER: gaky
+      MYSQL_PASSWORD: gakypass
+    volumes:
+      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    # expose only inside the compose network; do not publish in prod-like ranges
+    networks: [gakynet]
+
+  web:
+    build: .
+    depends_on: [db]
+    environment:
+      GAKY_DB_HOST: db
+      GAKY_DB_PORT: "3306"
+      GAKY_DB_USER: gaky
+      GAKY_DB_PASSWORD: gakypass
+      GAKY_DB_NAME: gaky
+      GAKY_DEBUG: "1"
+    ports:
+      - "5000:5000"
+    volumes:
+      # persist attacker-dropped uploads + ship logs to your Filebeat mount
+      - ./uploads:/app/uploads
+      - ./logs:/app/logs
+    networks: [gakynet]
+
+networks:
+  gakynet:
+    driver: bridge

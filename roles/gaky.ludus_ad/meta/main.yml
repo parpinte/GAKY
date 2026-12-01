@@ -1,0 +1,23 @@
+---
+galaxy_info:
+  role_name: ludus_ad
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Populates the gaky.lab Active Directory on the primary DC: OU tree, AGDLP
+    groups, 25 employee accounts (from files/users.csv), service accounts with
+    intentional weaknesses, Domain Admin membership, and a deliberately weak
+    domain password policy. Idempotent.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Windows
+      versions:
+        - all
+  galaxy_tags:
+    - windows
+    - activedirectory
+    - ludus
+# Collections required on the Ludus control node:
+#   microsoft.ad, ansible.windows, community.general
+dependencies: []

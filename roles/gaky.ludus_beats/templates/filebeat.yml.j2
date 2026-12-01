@@ -1,0 +1,28 @@
+# Filebeat - system logs (auth/syslog), optional Suricata eve.json, and any
+# extra app-log paths (BIND query.log, apache access/error, mail log), to Logstash.
+filebeat.config.modules:
+  path: ${path.config}/modules.d/*.yml
+  reload.enabled: true
+
+{% if beats_extra_log_paths %}
+filebeat.inputs:
+{% for src in beats_extra_log_paths %}
+  - type: log
+    enabled: true
+    paths:
+{% for p in src.paths %}
+      - "{{ p }}"
+{% endfor %}
+    fields:
+      log_source: "{{ src.name }}"
+{% endfor %}
+{% endif %}
+
+fields_under_root: true
+fields:
+  range: gaky
+
+output.logstash:
+  hosts: ["{{ beats_logstash_host }}"]
+
+logging.level: info

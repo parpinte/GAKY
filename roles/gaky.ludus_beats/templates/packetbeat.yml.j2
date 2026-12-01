@@ -1,0 +1,25 @@
+# Packetbeat - live network TRAFFIC decode (web/DNS/mail) + flows, to Logstash.
+packetbeat.interfaces.device: {{ beats_packetbeat_device }}
+
+packetbeat.flows:
+  timeout: 30s
+  period: 10s
+
+packetbeat.protocols:
+  - type: icmp
+    enabled: true
+  - type: dns
+    ports: {{ beats_dns_ports }}
+  - type: http
+    ports: {{ beats_http_ports }}
+  - type: tls
+    ports: [443, 465, 587, 993, 995, 636, 9200, 5601]
+
+fields_under_root: true
+fields:
+  range: gaky
+
+output.logstash:
+  hosts: ["{{ beats_logstash_host }}"]
+
+logging.level: info

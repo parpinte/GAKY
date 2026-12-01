@@ -1,0 +1,22 @@
+---
+galaxy_info:
+  role_name: ludus_linux_join
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Joins a Debian box to the gaky.lab Windows AD with realmd/SSSD/adcli, placing
+    the computer account in its department Server OU. Enables AD-user SSH login
+    restricted to the department group (+ Domain Admins), grants that group sudo,
+    points DNS/time at the DC, and auto-creates home dirs.
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - activedirectory
+    - sssd
+    - realmd
+    - ludus
+dependencies: []

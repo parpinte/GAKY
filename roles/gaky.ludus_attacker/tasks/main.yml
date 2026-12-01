@@ -1,0 +1,59 @@
+---
+# Kali is a desktop managed by NetworkManager, which rewrites /etc/resolv.conf on boot.
+# Pin DNS on the active NM connection so it survives reboots; fall back to writing
+# resolv.conf directly if NM isn't managing the link.
+
+- name: Find the active NetworkManager connection (if any)
+  ansible.builtin.command: nmcli -t -f NAME connection show --active
+  register: gaky_nm
+  changed_when: false
+  failed_when: false
+
+- name: Pin the resolver to the BIND server on the NM connection
+  ansible.builtin.command: >-
+    nmcli connection modify "{{ gaky_nm.stdout_lines[0] }}"
+    ipv4.dns {{ gaky_attacker_dns }}
+    ipv4.dns-search {{ gaky_attacker_search }}
+    ipv4.ignore-auto-dns yes
+  when: gaky_nm.stdout_lines | length > 0
+  changed_when: true
+
+- name: Re-apply the connection so the new DNS takes effect (keeps the static IP)
+  ansible.builtin.command: nmcli connection up "{{ gaky_nm.stdout_lines[0] }}"
+  when: gaky_nm.stdout_lines | length > 0
+  changed_when: false
+
+- name: Fallback - write /etc/resolv.conf directly if NM is not managing the link
+  ansible.builtin.copy:
+    dest: /etc/resolv.conf
+    content: |
+      # Managed by gaky.ludus_attacker
+      nameserver {{ gaky_attacker_dns }}
+      search {{ gaky_attacker_search }}
+    mode: "0644"
+  when: gaky_nm.stdout_lines | length == 0
+
+- name: Verify the attacker resolves the company site via BIND
+  ansible.builtin.command: "nslookup files.{{ gaky_attacker_search }} {{ gaky_attacker_dns }}"
+  register: gaky_resolve_check
+  changed_when: false
+  failed_when: false
+
+- name: Show the resolution result
+  ansible.builtin.debug:
+    msg: "{{ gaky_resolve_check.stdout_lines | default(['nslookup not available']) }}"
+
+- name: Set the Belgian keyboard layout
+  ansible.builtin.copy:
+    dest: /etc/default/keyboard
+    content: |
+      XKBMODEL="pc105"
+      XKBLAYOUT="be"
+      XKBVARIANT=""
+      XKBOPTIONS=""
+    mode: "0644"
+
+- name: Apply the keyboard layout (console + X11, best-effort)
+  ansible.builtin.shell: "setupcon --force 2>/dev/null || true; command -v localectl >/dev/null 2>&1 && localectl set-x11-keymap be 2>/dev/null || true"
+  changed_when: false
+  failed_when: false

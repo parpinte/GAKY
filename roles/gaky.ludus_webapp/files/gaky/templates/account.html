@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ user.full_name or user.username }}</h1>
+<p>{{ user.email }} · {{ user.company }} · role: {{ user.role }}</p>
+<p class="muted">API token: {{ user.api_token }}</p>
+<h2>Your orders</h2>
+<table class="tbl">
+  <tr><th>#</th><th>Total</th><th>Status</th></tr>
+  {% for o in orders %}
+  <tr><td><a href="{{ url_for('storefront.order_view', oid=o.id) }}">{{ o.id }}</a></td>
+      <td>€{{ '%.2f'|format(o.total) }}</td><td>{{ o.status }}</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

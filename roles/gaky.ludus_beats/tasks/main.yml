@@ -1,0 +1,165 @@
+---
+# ============================ Windows ============================
+- name: Deploy Sysmon + Winlogbeat (Windows)
+  when: ansible_os_family == "Windows"
+  block:
+    # ---- Sysmon (deep endpoint telemetry) ----
+    - name: Download Sysmon
+      ansible.windows.win_get_url:
+        url: "{{ beats_sysmon_zip_url }}"
+        dest: 'C:\Windows\Temp\Sysmon.zip'
+
+    - name: Extract Sysmon
+      ansible.windows.win_shell: "Expand-Archive -Path 'C:\\Windows\\Temp\\Sysmon.zip' -DestinationPath 'C:\\Windows\\Temp\\Sysmon' -Force"
+      args:
+        creates: 'C:\Windows\Temp\Sysmon\Sysmon64.exe'
+
+    - name: Download the Sysmon config
+      ansible.windows.win_get_url:
+        url: "{{ beats_sysmon_config_url }}"
+        dest: 'C:\Windows\Temp\sysmonconfig.xml'
+
+    - name: Check whether Sysmon is already installed
+      ansible.windows.win_service_info:
+        name: Sysmon64
+      register: sysmon_info
+      failed_when: false
+
+    - name: Install Sysmon with the config
+      ansible.windows.win_shell: "C:\\Windows\\Temp\\Sysmon\\Sysmon64.exe -accepteula -i C:\\Windows\\Temp\\sysmonconfig.xml"
+      when: not (sysmon_info.exists | default(false))
+
+    # ---- Winlogbeat ----
+    - name: Download Winlogbeat
+      ansible.windows.win_get_url:
+        url: "{{ beats_winlogbeat_zip_url }}"
+        dest: 'C:\Windows\Temp\winlogbeat.zip'
+
+    - name: Extract Winlogbeat into Program Files
+      ansible.windows.win_shell: "Expand-Archive -Path 'C:\\Windows\\Temp\\winlogbeat.zip' -DestinationPath 'C:\\Program Files' -Force"
+      args:
+        creates: '{{ beats_winlogbeat_dir }}\winlogbeat.exe'
+
+    - name: Deploy the Winlogbeat config
+      ansible.windows.win_copy:
+        content: "{{ lookup('template', 'winlogbeat.yml.j2') }}"
+        dest: '{{ beats_winlogbeat_dir }}\winlogbeat.yml'
+
+    - name: Check whether the Winlogbeat service exists
+      ansible.windows.win_service_info:
+        name: winlogbeat
+      register: wlb_info
+      failed_when: false
+
+    - name: Install the Winlogbeat service
+      ansible.windows.win_shell: ".\\install-service-winlogbeat.ps1"
+      args:
+        chdir: '{{ beats_winlogbeat_dir }}'
+      when: not (wlb_info.exists | default(false))
+
+    - name: Enable + (re)start Winlogbeat to pick up the config
+      ansible.windows.win_service:
+        name: winlogbeat
+        start_mode: auto
+        state: restarted
+
+# ============================ Debian/Linux ============================
+- name: Deploy Filebeat + Auditbeat (Debian)
+  when: ansible_os_family == "Debian"
+  block:
+    - name: Disable the auditd daemon so Auditbeat can own the audit netlink
+      ansible.builtin.systemd:
+        name: auditd
+        state: stopped
+        enabled: false
+      failed_when: false
+
+    - name: Install prerequisites
+      ansible.builtin.apt:
+        name: [curl, gnupg, apt-transport-https, ca-certificates]
+        state: present
+        update_cache: true
+
+    - name: Add the Elastic apt signing key
+      ansible.builtin.shell: >-
+        curl -fsSL https://artifacts.elastic.co/GPG-KEY-elasticsearch |
+        gpg --batch --yes --dearmor -o /usr/share/keyrings/elastic.gpg
+      args:
+        creates: /usr/share/keyrings/elastic.gpg
+
+    - name: Add the Elastic 8.x apt repository
+      ansible.builtin.apt_repository:
+        repo: "deb [signed-by=/usr/share/keyrings/elastic.gpg] https://artifacts.elastic.co/packages/8.x/apt stable main"
+        filename: elastic-8.x
+        state: present
+
+    - name: Install Filebeat + Auditbeat (pinned to the stack version)
+      ansible.builtin.apt:
+        name:
+          - "filebeat={{ beats_version }}"
+          - "auditbeat={{ beats_version }}"
+        state: present
+        update_cache: true
+
+    - name: Deploy the Filebeat config
+      ansible.builtin.template:
+        src: filebeat.yml.j2
+        dest: /etc/filebeat/filebeat.yml
+        mode: "0600"
+
+    - name: Enable the Filebeat system module
+      ansible.builtin.command: filebeat modules enable system
+      args:
+        creates: /etc/filebeat/modules.d/system.yml
+
+    - name: Enable the Filebeat Suricata module (Suricata box only)
+      ansible.builtin.command: filebeat modules enable suricata
+      args:
+        creates: /etc/filebeat/modules.d/suricata.yml
+      when: beats_enable_suricata | bool
+
+    - name: Point the Suricata module at eve.json
+      ansible.builtin.template:
+        src: suricata.yml.j2
+        dest: /etc/filebeat/modules.d/suricata.yml
+        mode: "0644"
+      when: beats_enable_suricata | bool
+
+    - name: Deploy the Auditbeat config
+      ansible.builtin.template:
+        src: auditbeat.yml.j2
+        dest: /etc/auditbeat/auditbeat.yml
+        mode: "0600"
+
+    - name: Enable + (re)start Filebeat and Auditbeat
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        state: restarted
+        enabled: true
+        daemon_reload: true
+      loop:
+        - filebeat
+        - auditbeat
+
+    # ---- Packetbeat: live web/DNS/mail traffic (DMZ boxes) ----
+    - name: Install Packetbeat (traffic decode) - DMZ boxes
+      ansible.builtin.apt:
+        name: "packetbeat={{ beats_version }}"
+        state: present
+        update_cache: true
+      when: beats_enable_packetbeat | bool
+
+    - name: Deploy the Packetbeat config
+      ansible.builtin.template:
+        src: packetbeat.yml.j2
+        dest: /etc/packetbeat/packetbeat.yml
+        mode: "0600"
+      when: beats_enable_packetbeat | bool
+
+    - name: Enable + (re)start Packetbeat
+      ansible.builtin.systemd:
+        name: packetbeat
+        state: restarted
+        enabled: true
+        daemon_reload: true
+      when: beats_enable_packetbeat | bool

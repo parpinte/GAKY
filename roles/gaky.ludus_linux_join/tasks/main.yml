@@ -1,0 +1,140 @@
+---
+- name: Preseed the Kerberos default realm (avoid interactive prompt)
+  ansible.builtin.debconf:
+    name: krb5-config
+    question: krb5-config/default_realm
+    vtype: string
+    value: "{{ gaky_realm }}"
+
+- name: Install realmd / SSSD / adcli and dependencies
+  ansible.builtin.apt:
+    name:
+      - realmd
+      - sssd
+      - sssd-tools
+      - adcli
+      - samba-common-bin
+      - krb5-user
+      - packagekit
+      - oddjob
+      - oddjob-mkhomedir
+      - libnss-sss
+      - libpam-sss
+      - chrony
+    state: present
+    update_cache: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Point time sync at the DC (Kerberos needs clocks within ~5 min)
+  ansible.builtin.lineinfile:
+    path: /etc/chrony/chrony.conf
+    line: "server {{ gaky_dc_ip }} iburst prefer"
+    state: present
+  notify: restart chrony
+
+- name: Apply the chrony change now
+  ansible.builtin.meta: flush_handlers
+
+- name: Force an immediate time step against the DC
+  ansible.builtin.command: chronyc -a makestep
+  changed_when: false
+  failed_when: false
+
+- name: Check whether the box is already domain-joined
+  ansible.builtin.command: realm list
+  register: gaky_realm_list
+  changed_when: false
+
+- name: Point the resolver at the DC so the realm is discoverable
+  ansible.builtin.copy:
+    dest: /etc/resolv.conf
+    content: |
+      # Managed by gaky.ludus_linux_join
+      nameserver {{ gaky_dc_ip }}
+      search {{ gaky_domain }}
+    mode: "0644"
+
+- name: Wait until gaky.lab is discoverable via DNS (SRV records from the DC)
+  ansible.builtin.command: "realm discover {{ gaky_domain }}"
+  register: gaky_discover
+  until: gaky_discover.rc == 0
+  retries: 15
+  delay: 10
+  changed_when: false
+
+- name: Join the machine to gaky.lab (into its department Server OU)
+  ansible.builtin.shell: >-
+    echo '{{ gaky_join_password }}' | realm join --user {{ gaky_join_user }}
+    --computer-ou="{{ linux_join_ou }}" {{ gaky_domain }}
+  when: gaky_domain not in gaky_realm_list.stdout
+  register: gaky_realm_join
+  changed_when: gaky_realm_join.rc == 0
+
+- name: Use short usernames (dkim, not dkim@gaky.lab)
+  ansible.builtin.lineinfile:
+    path: /etc/sssd/sssd.conf
+    regexp: '^use_fully_qualified_names'
+    line: 'use_fully_qualified_names = False'
+    insertafter: '^\[domain/{{ gaky_domain }}\]'
+  notify: restart sssd
+
+- name: Simple home directory path
+  ansible.builtin.lineinfile:
+    path: /etc/sssd/sssd.conf
+    regexp: '^fallback_homedir'
+    line: 'fallback_homedir = /home/%u'
+    insertafter: '^\[domain/{{ gaky_domain }}\]'
+  notify: restart sssd
+
+- name: Restrict login to the department group(s) + Domain Admins
+  ansible.builtin.lineinfile:
+    path: /etc/sssd/sssd.conf
+    regexp: "^{{ item.key }}"
+    line: "{{ item.key }} = {{ item.value }}"
+    insertafter: '^\[domain/{{ gaky_domain }}\]'
+  loop:
+    - { key: "access_provider", value: "simple" }
+    - { key: "simple_allow_groups", value: "{{ (linux_join_login_groups + ['Domain Admins']) | join(', ') }}" }
+  loop_control:
+    label: "{{ item.key }}"
+  notify: restart sssd
+
+- name: Enable automatic home directory creation on first login
+  ansible.builtin.command: pam-auth-update --enable mkhomedir
+  changed_when: false
+
+- name: Grant sudo to the department group(s)
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/gaky-linux-join
+    content: |
+      # Managed by gaky.ludus_linux_join
+      {% for g in linux_join_sudo_groups %}
+      %{{ g }} ALL=(ALL) NOPASSWD:ALL
+      {% endfor %}
+      %Domain\ Admins ALL=(ALL) NOPASSWD:ALL
+    mode: "0440"
+    validate: "visudo -cf %s"
+
+- name: Apply SSSD changes
+  ansible.builtin.meta: flush_handlers
+
+- name: Clear the SSSD cache so group/access changes take effect immediately
+  ansible.builtin.command: sss_cache -E
+  changed_when: false
+  failed_when: false
+
+- name: Set the Belgian keyboard layout
+  ansible.builtin.copy:
+    dest: /etc/default/keyboard
+    content: |
+      XKBMODEL="pc105"
+      XKBLAYOUT="be"
+      XKBVARIANT=""
+      XKBOPTIONS=""
+    mode: "0644"
+
+- name: Apply the keyboard layout (best-effort)
+  ansible.builtin.shell: "setupcon --force 2>/dev/null || true; command -v localectl >/dev/null 2>&1 && localectl set-x11-keymap be 2>/dev/null || true"
+  changed_when: false
+  failed_when: false

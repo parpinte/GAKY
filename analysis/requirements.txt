@@ -1,0 +1,10 @@
+# Core tooling (collect.py, profile_baseline.py) is stdlib-only -- nothing to
+# install to export data or run the baseline profile.
+#
+# The optional deeper-analysis / ML layer uses these. Install into a venv:
+#     python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
+pandas>=2.0
+pyarrow>=14.0        # parquet, if you convert the NDJSON snapshots
+numpy>=1.24
+scikit-learn>=1.3    # baseline anomaly models / eval harness
+matplotlib>=3.7      # plots

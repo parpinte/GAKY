@@ -1,0 +1,26 @@
+# Winlogbeat - ships Windows event channels to Logstash on the ELK box.
+winlogbeat.event_logs:
+  - name: Security
+  - name: System
+  - name: Application
+  - name: Microsoft-Windows-Sysmon/Operational
+  - name: Microsoft-Windows-PowerShell/Operational
+  - name: Windows PowerShell
+  - name: Microsoft-Windows-Windows Defender/Operational
+  - name: Microsoft-Windows-TaskScheduler/Operational
+  - name: Microsoft-Windows-WinRM/Operational
+  - name: Microsoft-Windows-TerminalServices-LocalSessionManager/Operational
+  - name: Microsoft-Windows-Windows Firewall With Advanced Security/Firewall
+
+# Tag events with the host so the dataset is easy to slice per machine.
+fields_under_root: true
+fields:
+  range: gaky
+
+output.logstash:
+  hosts: ["{{ beats_logstash_host }}"]
+
+logging.level: info
+logging.to_files: true
+logging.files:
+  path: C:\ProgramData\winlogbeat\Logs

@@ -1,0 +1,77 @@
+---
+# Runs on GK-BUILD01 (Windows, VS2022). Builds the patched client and fetches ghosts.exe +
+# ghosts.domain.dll to the control node for gaky.ludus_ghosts_agent to deploy.
+- name: Assert this is a Windows host
+  ansible.builtin.assert:
+    that: ansible_os_family == "Windows"
+    fail_msg: "gaky.ludus_ghosts_build runs only on the Windows build box (GK-BUILD01)."
+
+- name: Install build toolchain via Chocolatey (git, .NET SDK 8, netfx dev pack, nuget)
+  ansible.windows.win_shell: |
+    $ErrorActionPreference = 'Stop'
+    if (-not (Get-Command choco -ErrorAction SilentlyContinue)) { throw "Chocolatey not present" }
+    choco install -y --no-progress git dotnet-sdk --version=8.0.404 netfx-4.6.2-devpack nuget.commandline
+  register: ghosts_build_choco
+  failed_when: false
+  changed_when: "'installed' in (ghosts_build_choco.stdout | default(''))"
+
+- name: Clone GHOSTS (full clone so the tag is reachable)
+  ansible.windows.win_shell: |
+    $ErrorActionPreference = 'Stop'
+    if (-not (Test-Path '{{ ghosts_build_root }}\.git')) {
+      git clone {{ ghosts_build_repo }} '{{ ghosts_build_root }}'
+    }
+    cd '{{ ghosts_build_root }}'
+    git fetch --tags --unshallow 2>$null; git fetch --tags
+    git checkout {{ ghosts_build_tag }}
+  args:
+    creates: '{{ ghosts_build_root }}\src\Ghosts.Client.Windows\Ghosts.Client.Windows.csproj'
+
+- name: Pin the .NET SDK with global.json (VS2022 has MSBuild 17.x; SDK 10 would need >=18)
+  ansible.windows.win_copy:
+    dest: '{{ ghosts_build_root }}\global.json'
+    content: |
+      {
+        "sdk": { "version": "{{ ghosts_build_dotnet_sdk_version }}", "rollForward": "latestFeature" }
+      }
+
+- name: Stage the patch + build scripts
+  ansible.windows.win_copy:
+    src: "{{ item }}"
+    dest: '{{ ghosts_build_root }}\{{ item }}'
+  loop:
+    - apply-patches.ps1
+    - build.cmd
+
+- name: Apply the GAKY source patches (Selenium service-pin + cookies=1 + Edge fix)
+  ansible.windows.win_shell: >-
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File '{{ ghosts_build_root }}\apply-patches.ps1'
+    -SrcRoot '{{ ghosts_build_root }}\src'
+  register: ghosts_build_patch
+  changed_when: "'applied' in (ghosts_build_patch.stdout | default(''))"
+
+- name: Build the patched client (nuget + dotnet restore + MSBuild Release)
+  ansible.windows.win_shell: '{{ ghosts_build_root }}\build.cmd {{ ghosts_build_root }}'
+  register: ghosts_build_run
+  changed_when: true
+  failed_when: ghosts_build_run.rc != 0
+
+- name: Confirm the two artifacts exist
+  ansible.windows.win_stat:
+    path: '{{ ghosts_build_root }}\src\Ghosts.Client.Windows\bin\Release\{{ item }}'
+  loop: [ghosts.exe, ghosts.domain.dll]
+  register: ghosts_build_artifacts
+
+- name: Fetch the patched artifacts to the control node (for the agent role to deploy)
+  ansible.builtin.fetch:
+    src: '{{ ghosts_build_root }}\src\Ghosts.Client.Windows\bin\Release\{{ item }}'
+    dest: "{{ ghosts_build_fetch_dir }}/{{ item }}"
+    flat: true
+  loop: [ghosts.exe, ghosts.domain.dll]
+
+- name: Build summary
+  ansible.builtin.debug:
+    msg: >-
+      Patched GHOSTS client built from {{ ghosts_build_tag }} on this box; ghosts.exe +
+      ghosts.domain.dll fetched to control:{{ ghosts_build_fetch_dir }}. Workstations with
+      ghosts_use_patched_client=true will swap them over the stock client.

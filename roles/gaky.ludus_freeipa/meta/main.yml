@@ -1,0 +1,22 @@
+---
+galaxy_info:
+  role_name: ludus_freeipa
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Installs a FreeIPA server (389-ds + MIT Kerberos KDC + Dogtag CA + integrated
+    DNS) on Rocky/AlmaLinux 9 to provide the Linux identity realm ipa.gaky.lab for
+    the GAKY range. Idempotent (skips if already installed). Optionally configures
+    a cross-forest trust to the gaky.lab AD (phase 2).
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: EL
+      versions:
+        - "9"
+  galaxy_tags:
+    - freeipa
+    - kerberos
+    - identity
+    - ludus
+dependencies: []

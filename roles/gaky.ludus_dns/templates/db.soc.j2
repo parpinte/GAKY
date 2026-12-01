@@ -1,0 +1,13 @@
+$TTL 3600
+@       IN  SOA ns1.{{ gaky_public_domain }}. admin.{{ gaky_public_domain }}. (
+                {{ ansible_date_time.epoch }} ; serial
+                3600       ; refresh
+                900        ; retry
+                604800     ; expire
+                3600 )     ; minimum
+;
+@       IN  NS   ns1.{{ gaky_public_domain }}.
+;
+{% for r in gaky_soc_a_records %}
+{{ '%-10s'|format(r.name) }} IN  A    {{ r.ip }}
+{% endfor %}

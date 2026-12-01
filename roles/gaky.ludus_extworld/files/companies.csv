@@ -1,0 +1,23 @@
+domain,company,type,contact_local,contact_name,source_ip
+nordic-oak.se,Nordic Oak AB,customer,orders,Nordic Oak Orders,81.228.0.10
+nordic-oak.se,Nordic Oak AB,customer,erik.lindqvist,Erik Lindqvist,81.228.0.10
+nordic-oak.se,Nordic Oak AB,customer,sofia.berg,Sofia Berg,81.228.0.10
+brussels-interiors.be,Brussels Interiors SPRL,customer,purchasing,Brussels Interiors Purchasing,91.176.0.10
+brussels-interiors.be,Brussels Interiors SPRL,customer,marie.dubois,Marie Dubois,91.176.0.10
+lazio-forniture.it,Lazio Forniture Srl,dealer,vendite,Lazio Forniture Vendite,79.0.0.10
+lazio-forniture.it,Lazio Forniture Srl,dealer,giulia.ricci,Giulia Ricci,79.0.0.10
+lazio-forniture.it,Lazio Forniture Srl,dealer,marco.bruno,Marco Bruno,79.0.0.10
+deskpro-supplies.de,DeskPro Supplies GmbH,supplier,sales,DeskPro Sales,212.185.1.10
+deskpro-supplies.de,DeskPro Supplies GmbH,supplier,hans.weber,Hans Weber,212.185.1.10
+deskpro-supplies.de,DeskPro Supplies GmbH,supplier,lena.fischer,Lena Fischer,212.185.1.10
+timberline-wood.fi,Timberline Wood Oy,supplier,export,Timberline Export,91.152.0.10
+timberline-wood.fi,Timberline Wood Oy,supplier,aino.makinen,Aino Makinen,91.152.0.10
+talentbridge-hr.eu,TalentBridge Recruitment,recruiter,careers,TalentBridge Careers,84.80.0.10
+talentbridge-hr.eu,TalentBridge Recruitment,recruiter,claire.moreau,Claire Moreau,84.80.0.10
+talentbridge-hr.eu,TalentBridge Recruitment,recruiter,david.okonkwo,David Okonkwo,84.80.0.10
+fiduciaire-ledoux.be,Fiduciaire Ledoux,finance,compta,Fiduciaire Ledoux Compta,91.176.0.11
+fiduciaire-ledoux.be,Fiduciaire Ledoux,finance,philippe.ledoux,Philippe Ledoux,91.176.0.11
+fiduciaire-ledoux.be,Fiduciaire Ledoux,finance,anne.laurent,Anne Laurent,91.176.0.11
+meridian-logistics.eu,Meridian Logistics,logistics,dispatch,Meridian Dispatch,84.80.0.11
+meridian-logistics.eu,Meridian Logistics,logistics,stefan.novak,Stefan Novak,84.80.0.11
+meridian-logistics.eu,Meridian Logistics,logistics,paula.costa,Paula Costa,84.80.0.11

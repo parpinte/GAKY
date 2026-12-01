@@ -1,0 +1,25 @@
+---
+galaxy_info:
+  role_name: elastic_agent_fleet
+  namespace: gaky
+  author: GAKY cyber range
+  description: >-
+    Installs a Fleet-managed Elastic Agent on an endpoint and enrolls it to the Fleet
+    Server on the ELK box. OS-aware (Windows MSI/zip + Sysmon, Linux tarball). The
+    enrollment token is fetched from Kibana at deploy time by policy_id. ES-direct
+    shipping. Lab posture: --insecure (Fleet Server over plain HTTP).
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Windows
+      versions:
+        - all
+    - name: Debian
+      versions:
+        - all
+  galaxy_tags:
+    - fleet
+    - elastic-agent
+    - siem
+    - ludus
+dependencies: []

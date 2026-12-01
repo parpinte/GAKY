@@ -1,0 +1,33 @@
+---
+# Where every Beat ships: the Logstash Beats input on the ELK box (M18, VLAN 40 .16).
+beats_logstash_host: "10.12.40.16:5044"
+
+# Beats version - keep in step with the ELK stack (gaky.ludus_elk elk_version).
+beats_version: "8.15.3"
+
+# ---- Windows: Sysmon (deep endpoint telemetry) ----
+beats_sysmon_zip_url: "https://download.sysinternals.com/files/Sysmon.zip"
+# SwiftOnSecurity's well-known, sane Sysmon config (process/net/file/registry/DNS).
+beats_sysmon_config_url: "https://raw.githubusercontent.com/SwiftOnSecurity/sysmon-config/master/sysmonconfig-export.xml"
+
+# ---- Windows: Winlogbeat ----
+beats_winlogbeat_zip_url: "https://artifacts.elastic.co/downloads/beats/winlogbeat/winlogbeat-{{ beats_version }}-windows-x86_64.zip"
+beats_winlogbeat_dir: 'C:\Program Files\winlogbeat-{{ beats_version }}-windows-x86_64'
+
+# ---- Linux: Suricata module (turn on ONLY for the Suricata box via role_vars) ----
+beats_enable_suricata: false
+beats_suricata_eve_path: "/var/log/suricata/eve.json"
+
+# ---- Packetbeat: live web/DNS/mail TRAFFIC decode (turn on for the DMZ boxes) ----
+beats_enable_packetbeat: false
+beats_packetbeat_device: "any"          # sniff all interfaces
+beats_http_ports: [80, 8080, 8000, 8081, 9200]
+beats_dns_ports: [53]
+
+# ---- Extra Filebeat log inputs: parsed app logs (BIND query.log, apache, mail) ----
+# Set per box via role_vars, e.g.:
+#   beats_extra_log_paths:
+#     - { name: bind_dns,  paths: ["/var/log/named/query.log"] }
+#     - { name: apache,    paths: ["/var/log/apache2/*access*.log", "/var/log/apache2/*error*.log"] }
+#     - { name: mail,      paths: ["/var/log/mail.log"] }
+beats_extra_log_paths: []
